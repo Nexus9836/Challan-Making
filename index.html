@@ -1316,7 +1316,7 @@
                 const lot = String(h.lotNo || '').trim().toUpperCase();
                 if (!lot || !lotData[lot]) return;
                 const cut = String(h.cutter || '').trim().toUpperCase();
-                const w = parseFloat(h.totalWeight) || 0;
+                const w = lotAmt(h);
                 if (w > 0) { const k = lot + '\u0001' + cut; g[k] = (g[k] || 0) + w; }
             });
             Object.keys(g).forEach(k => {
@@ -1324,6 +1324,23 @@
                 lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'ISSUE', lot: parts[0], cutter: parts[1], kg: r3(g[k]), tid: '', ref: '', note: 'AUTO (from older challans)' });
             });
             try { localStorage.setItem('challan_lotLedger', JSON.stringify(lotLedger)); } catch (_) {}
+        }
+        // Lot minus amount of a saved challan.
+        // TEXTILE always deducts METERS (never weight), whether CHECK / meters mode is ON or OFF.
+        // Every other quality deducts weight (kg) as before.
+        function lotAmt(h) {
+            if (!h) return 0;
+            if (String(h.quality || '').toUpperCase().includes('TEXTILE')) return parseFloat(h.textileTotalMeters) || 0;
+            return parseFloat(h.totalWeight) || 0;
+        }
+        // Same rule for the challan that is on screen right now (not saved yet).
+        function getCurrentLotAmt(totalWeightText) {
+            const q = document.getElementById('globalQuality');
+            if (q && String(q.value || '').toUpperCase().includes('TEXTILE')) {
+                const m = document.getElementById('textileTotalMetersInput');
+                return parseFloat(m ? m.value : '') || 0;
+            }
+            return parseFloat(totalWeightText) || 0;
         }
         function lotLedgerSum(no, type, cutter) {
             let s = 0;
@@ -1337,7 +1354,7 @@
         function getLotUsedByCutter(no, cutter) {
             let u = 0;
             if (Array.isArray(historyData)) historyData.forEach(h => {
-                if (h && String(h.lotNo || '').trim().toUpperCase() === no && String(h.cutter || '').trim().toUpperCase() === cutter) u += parseFloat(h.totalWeight) || 0;
+                if (h && String(h.lotNo || '').trim().toUpperCase() === no && String(h.cutter || '').trim().toUpperCase() === cutter) u += lotAmt(h);
             });
             return u;
         }
@@ -1401,7 +1418,7 @@
             let avail = getCutterLotBal(lot, cut);
             if (typeof editIndex !== 'undefined' && editIndex !== -1 && historyData[editIndex]) {
                 const o = historyData[editIndex];
-                if (String(o.lotNo || '').trim().toUpperCase() === lot && String(o.cutter || '').trim().toUpperCase() === cut) avail += parseFloat(o.totalWeight) || 0;
+                if (String(o.lotNo || '').trim().toUpperCase() === lot && String(o.cutter || '').trim().toUpperCase() === cut) avail += lotAmt(o);
             }
             return r3(avail);
         }
@@ -1416,7 +1433,7 @@
                 return false;
             }
             if (!lotData[lot]) return true;
-            const w = parseFloat(totalWeightText) || 0;
+            const w = getCurrentLotAmt(totalWeightText);
             const avail = getSubmitAvail(lot, cut);
             if (w > avail + 0.0005) {
                 // Excess up to EXCESS_LIMIT_PCT % of the issued weight is normal (no prompt). Above that: ask first.
@@ -1479,7 +1496,7 @@
             if (Array.isArray(historyData)) historyData.forEach(h => {
                 if (!h) return;
                 const o = S[String(h.lotNo || '').trim().toUpperCase()]; if (!o) return;
-                const w = parseFloat(h.totalWeight) || 0;
+                const w = lotAmt(h);
                 o.used += w; o.cnt++; cc(o, String(h.cutter || '').trim().toUpperCase()).used += w;
             });
             Object.keys(S).forEach(no => {
@@ -1930,7 +1947,7 @@
             let used = 0;
             if (Array.isArray(historyData)) {
                 historyData.forEach(h => {
-                    if (h && String(h.lotNo || '').trim().toUpperCase() === lotNo) used += parseFloat(h.totalWeight) || 0;
+                    if (h && String(h.lotNo || '').trim().toUpperCase() === lotNo) used += lotAmt(h);
                 });
             }
             return used;
@@ -1952,7 +1969,7 @@
                     const cb = getCutterLotBal(no, cut);
                     let l2 = `${escHtml(cut)}: <span class="${neg(cb)}">${fk(cb)}</span> | Used: ${fk(used)}`;
                     const wEl = document.getElementById('totalWeightDisplay');
-                    const w = wEl ? (parseFloat(wEl.innerText) || 0) : 0;
+                    const w = getCurrentLotAmt(wEl ? wEl.innerText : '');
                     if (w > 0) {
                         const avail = getSubmitAvail(no, cut);
                         if (w > avail + 0.0005) {
