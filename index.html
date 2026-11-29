@@ -679,7 +679,7 @@
             <label class="block text-[11px] font-bold text-gray-600 mb-0.5">LOT WEIGHT (KG)</label>
             <input type="number" id="lotWeightInput" step="0.001" min="0" placeholder="0.000" onblur="if(this.value!=='') this.value=parseFloat(this.value).toFixed(3);" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white w-full text-xs font-semibold text-gray-800">
             <details id="leDetails" class="mt-3 border border-gray-200 rounded bg-gray-50">
-                <summary class="px-2 py-1.5 text-[11px] font-bold text-gray-700 cursor-pointer select-none">📤 সরাসরি কাটারে Issue (ঐচ্ছিক)</summary>
+                <summary class="px-2 py-1.5 text-[11px] font-bold text-gray-700 cursor-pointer select-none">📤 Issue directly to Cutter (optional)</summary>
                 <div class="flex gap-1 p-2 pt-0.5">
                     <select id="leCutter" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white flex-1 min-w-0 text-xs font-semibold text-gray-800"></select>
                     <input type="number" id="leKg" step="0.001" min="0" inputmode="decimal" placeholder="KG" onblur="if(this.value!=='') this.value=parseFloat(this.value).toFixed(3);" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white w-20 text-center text-xs font-semibold text-gray-800">
@@ -719,17 +719,17 @@
     <div id="lotXferModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-[70] hidden no-print p-2">
         <div class="bg-white p-4 rounded-lg shadow-xl max-w-sm w-full max-h-[92vh] overflow-y-auto">
             <h4 class="font-bold text-sm text-gray-800 mb-1">🔀 New Lot / Merge</h4>
-            <p class="text-[10px] text-gray-500 mb-2 leading-snug">গোডাউনের ব্যালেন্স থেকে মাল নিয়ে নতুন/বিদ্যমান লটে যোগ করুন। সবার পুরো ব্যালেন্স নিলে সেটাই Merge।</p>
+            <p class="text-[10px] text-gray-500 mb-2 leading-snug">Take stock from the Godown balance and add it to a new or existing lot. Taking the full balance of every source lot is a Merge.</p>
             <div id="lxRows" class="space-y-1.5"></div>
             <div class="flex gap-1.5 mt-2">
-                <button type="button" onclick="lxAddRow()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-2.5 py-1 rounded text-[11px] transition">+ Lot যোগ</button>
-                <button type="button" onclick="lxFillAllLots()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-2.5 py-1 rounded text-[11px] transition">সব লট (পুরো)</button>
+                <button type="button" onclick="lxAddRow()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-2.5 py-1 rounded text-[11px] transition">+ Add Lot</button>
+                <button type="button" onclick="lxFillAllLots()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-2.5 py-1 rounded text-[11px] transition">All Lots (Full)</button>
             </div>
             <label class="block text-[11px] font-bold text-gray-600 mt-3 mb-0.5">NEW / TARGET LOT NO</label>
             <input type="text" id="lxTarget" list="lxLotList" autocomplete="off" oninput="this.value=this.value.toUpperCase(); updateLotXferInfo();" onkeydown="if(event.key==='Enter'){event.preventDefault();saveLotXfer();}" placeholder="NEW LOT NO" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white w-full text-xs font-semibold text-gray-800">
             <datalist id="lxLotList"></datalist>
             <details id="lxDetails" class="mt-2 border border-gray-200 rounded bg-gray-50">
-                <summary class="px-2 py-1.5 text-[11px] font-bold text-gray-700 cursor-pointer select-none">📤 সরাসরি কাটারে Issue (ঐচ্ছিক)</summary>
+                <summary class="px-2 py-1.5 text-[11px] font-bold text-gray-700 cursor-pointer select-none">📤 Issue directly to Cutter (optional)</summary>
                 <div class="flex gap-1 p-2 pt-0.5">
                     <select id="lxCutter" onchange="updateLotXferInfo()" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white flex-1 min-w-0 text-xs font-semibold text-gray-800"></select>
                     <input type="number" id="lxIssueKg" step="0.001" min="0" inputmode="decimal" placeholder="KG" oninput="updateLotXferInfo()" onblur="if(this.value!=='') this.value=parseFloat(this.value).toFixed(3); updateLotXferInfo();" onkeydown="if(event.key==='Enter'){event.preventDefault();saveLotXfer();}" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white w-20 text-center text-xs font-semibold text-gray-800">
@@ -758,7 +758,7 @@
                     <button type="button" onclick="openLotMoveModal('RETURN')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition">↩ Return</button>
                     <button type="button" onclick="openLotMoveModal('SHORT')" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition" title="Mark as Short">✂ Short</button>
                     <button type="button" onclick="openLotXferModal()" class="bg-purple-500 hover:bg-purple-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition">🔀 New Lot / Merge</button>
-                    <label class="flex items-center gap-1 text-[11px] font-semibold text-gray-600 ml-auto cursor-pointer"><input type="checkbox" id="lotHideClosed" checked onchange="renderLotDetailsTable()"> Closed লট লুকান</label>
+                    <label class="flex items-center gap-1 text-[11px] font-semibold text-gray-600 ml-auto cursor-pointer"><input type="checkbox" id="lotHideClosed" checked onchange="renderLotDetailsTable()"> Hide Closed lots</label>
                 </div>
                 <div id="lotDetailsTable"></div>
                 <div id="lotCutterPending"></div>
@@ -789,6 +789,23 @@
         </div>
     </div>
 
+    <script>
+        // Safety net: if the browser blocks localStorage (private mode / blocked cookies), fall back to
+        // in-memory storage so the app still starts instead of crashing on load.
+        (function () {
+            try { window.localStorage.getItem('__ls_test__'); return; } catch (e) { /* blocked */ }
+            const mem = {};
+            const shim = {
+                getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+                setItem: function (k, v) { mem[k] = String(v); },
+                removeItem: function (k) { delete mem[k]; },
+                clear: function () { Object.keys(mem).forEach(function (k) { delete mem[k]; }); },
+                key: function (i) { return Object.keys(mem)[i] || null; },
+                get length() { return Object.keys(mem).length; }
+            };
+            try { Object.defineProperty(window, 'localStorage', { value: shim, configurable: true }); } catch (e) { /* ignore */ }
+        })();
+</script>
     <script>
         // Global object to store consumption mapping for each quality
         const qualityData = {
@@ -1260,6 +1277,16 @@
         function fk(n) { n = r3(n); if (Math.abs(n) < 0.0005) n = 0; return n.toFixed(3); }
         function lotUid() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
         function lotNowStr() { return new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+        // Converts old saved Bengali ledger notes to English so no Bengali text is ever shown.
+        function legacyNoteEn(n) {
+            if (!n || !/[\u0980-\u09FF]/.test(n)) return n;
+            if (n.indexOf('AUTO') === 0) {
+                if (/Excess/.test(n)) return 'AUTO (earlier issue excess recorded separately)';
+                return /\u0987\u09AE\u09CD\u09AA\u09CB\u09B0\u09CD\u099F/.test(n) ? 'AUTO (imported challans)' : 'AUTO (from older challans)';
+            }
+            return n.replace(/[\u0980-\u09FF]+/g, '').replace(/\s+/g, ' ').trim();
+        }
+
         function normLedgerEntry(e) {
             if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
             const type = String(e.type || '').toUpperCase();
@@ -1267,7 +1294,7 @@
             const lot = String(e.lot || '').trim().toUpperCase();
             const kg = r3(e.kg);
             if (!lot || !(kg > 0)) return null;
-            return { id: String(e.id || lotUid()), ts: String(e.ts || ''), type, lot, cutter: String(e.cutter || '').trim().toUpperCase(), kg, tid: String(e.tid || ''), ref: String(e.ref || '').trim().toUpperCase(), note: String(e.note || '') };
+            return { id: String(e.id || lotUid()), ts: String(e.ts || ''), type, lot, cutter: String(e.cutter || '').trim().toUpperCase(), kg, tid: String(e.tid || ''), ref: String(e.ref || '').trim().toUpperCase(), note: legacyNoteEn(String(e.note || '')) };
         }
         function normLotRec(no, src) {
             const w = parseFloat(src && src.weight);
@@ -1294,7 +1321,7 @@
             });
             Object.keys(g).forEach(k => {
                 const parts = k.split('\u0001');
-                lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'ISSUE', lot: parts[0], cutter: parts[1], kg: r3(g[k]), tid: '', ref: '', note: 'AUTO (পুরনো চালানের হিসাব)' });
+                lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'ISSUE', lot: parts[0], cutter: parts[1], kg: r3(g[k]), tid: '', ref: '', note: 'AUTO (from older challans)' });
             });
             try { localStorage.setItem('challan_lotLedger', JSON.stringify(lotLedger)); } catch (_) {}
         }
@@ -1338,7 +1365,7 @@
         function settleCutterExcess(no, cutter) {
             if (!no || !cutter || !lotData[no]) return;
             const b = getCutterLotBal(no, cutter);
-            if (b < -0.0005) lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'EXCESS', lot: no, cutter, kg: r3(-b), tid: '', ref: '', note: 'AUTO (আগের ইস্যুর Excess আলাদা রেকর্ড)' });
+            if (b < -0.0005) lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'EXCESS', lot: no, cutter, kg: r3(-b), tid: '', ref: '', note: 'AUTO (earlier issue excess recorded separately)' });
         }
         function getLotCutterKeys(no) {
             const set = new Set();
@@ -1385,7 +1412,7 @@
             if (!cut) {
                 const old = (typeof editIndex !== 'undefined' && editIndex !== -1) ? historyData[editIndex] : null;
                 if (old && String(old.lotNo || '').trim().toUpperCase() === lot && !String(old.cutter || '').trim()) return true;
-                alert('লট সিলেক্ট করা আছে, তাই CUTTER সিলেক্ট করুন — চালানের ওজন কাটারের কাছে থাকা লটের ব্যালেন্স থেকে কাটা হবে।');
+                alert('A lot is selected, so please select a CUTTER — the challan weight will be deducted from the lot balance held by that cutter.');
                 return false;
             }
             if (!lotData[lot]) return true;
@@ -1396,7 +1423,7 @@
                 const ex = r3(w - avail), basis = getCutterIssueBasis(lot, cut);
                 const lim = r3(basis * EXCESS_LIMIT_PCT / 100);
                 if (ex <= lim + 0.0005) return true;
-                return confirm(`⚠️ সতর্কতা: Excess ${EXCESS_LIMIT_PCT}% সীমার বেশি!\n\nকাটার: ${cut}\nলট: ${lot}\nইস্যুকৃত ওজন: ${fk(basis)} kg\nকাটারের কাছে ব্যালেন্স: ${fk(avail)} kg\nএই চালানের ওজন: ${fk(w)} kg\nExcess: ${fk(ex)} kg${basis > 0 ? ' (' + (ex / basis * 100).toFixed(2) + '%)' : ''}\nসর্বোচ্চ অনুমোদিত (${EXCESS_LIMIT_PCT}%): ${fk(lim)} kg\n\nতবুও সাবমিট করবেন?`);
+                return confirm(`⚠️ Warning: Excess is above the ${EXCESS_LIMIT_PCT}% limit!\n\nCutter: ${cut}\nLot: ${lot}\nIssued weight: ${fk(basis)} kg\nBalance with cutter: ${fk(avail)} kg\nThis challan weight: ${fk(w)} kg\nExcess: ${fk(ex)} kg${basis > 0 ? ' (' + (ex / basis * 100).toFixed(2) + '%)' : ''}\nMaximum allowed (${EXCESS_LIMIT_PCT}%): ${fk(lim)} kg\n\nSubmit anyway?`);
             }
             return true;
         }
@@ -1404,15 +1431,15 @@
             const e = lotLedger.find(x => x.id === id);
             if (!e) return;
             if (e.tid) { undoLotXfer(e.tid); return; }
-            if (!confirm(`${e.type} ${fk(e.kg)} kg (${e.lot} / ${cutterLabel(e.cutter)}) মুছে ফেলবেন?`)) return;
+            if (!confirm(`${e.type} ${fk(e.kg)} kg (${e.lot} / ${cutterLabel(e.cutter)}) — delete this entry?`)) return;
             const ok = tryLedgerChange(() => { lotLedger = lotLedger.filter(x => x.id !== id); });
-            if (!ok) { alert('এই এন্ট্রি মুছলে কোনো ব্যালেন্স মাইনাস হয়ে যাবে — তাই মোছা যায়নি।'); return; }
+            if (!ok) { alert('Deleting this entry would make a balance negative — so it was not deleted.'); return; }
             saveLots(); renderLotSelect(getLot()); refreshLotDetailsIfOpen();
         }
         function undoLotXfer(tid) {
             const items = lotLedger.filter(x => x.tid === tid);
             if (!items.length) return;
-            if (!confirm('এই লট ট্রান্সফার/মার্জ বাতিল করবেন? (দুই পাশের ব্যালেন্স আগের অবস্থায় ফিরবে)')) return;
+            if (!confirm('Cancel this lot transfer/merge? (Balances on both sides will be restored.)')) return;
             const ok = tryLedgerChange(() => {
                 lotLedger = lotLedger.filter(x => x.tid !== tid);
                 Object.keys(lotData).forEach(no => {
@@ -1421,7 +1448,7 @@
                     if (o && o.tid === tid && unused && !(lotData[no].weight > 0)) delete lotData[no];
                 });
             });
-            if (!ok) { alert('বাতিল করলে কোনো ব্যালেন্স মাইনাস হয়ে যাবে (নতুন লট থেকে মাল ইতিমধ্যে ইস্যু/ব্যবহার হয়েছে) — তাই বাতিল করা যায়নি।'); return; }
+            if (!ok) { alert('Cancelling would make a balance negative (stock from the new lot has already been issued/used) — so it could not be cancelled.'); return; }
             const sel = getLot();
             saveLots(); renderLotSelect(lotData[sel] ? sel : ''); onLotChange(); refreshLotDetailsIfOpen();
         }
@@ -1430,7 +1457,7 @@
             if (!lotData[no]) return;
             getLotCutterKeys(no).forEach(c => {
                 const b = getCutterLotBal(no, c);
-                if (b < -0.0005) lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'ISSUE', lot: no, cutter: c, kg: r3(-b), tid: '', ref: '', note: 'AUTO (ইম্পোর্ট করা চালান)' });
+                if (b < -0.0005) lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: 'ISSUE', lot: no, cutter: c, kg: r3(-b), tid: '', ref: '', note: 'AUTO (imported challans)' });
             });
             saveLots();
         }
@@ -1490,11 +1517,11 @@
             const cur = getLot();
             const total = r3(list.reduce((a, x) => a + x.bal, 0));
             const chips = list.map(x => `<span class="shrink-0 inline-flex items-stretch border ${x.lot === cur ? 'border-blue-500' : 'border-gray-300'} rounded overflow-hidden text-[11px] font-bold">
-                <button type="button" data-lot="${escHtml(x.lot)}" onclick="pickLotFromChip(this.dataset.lot)" class="px-1.5 py-0.5 ${x.lot === cur ? 'bg-blue-100 text-blue-800' : 'bg-white text-gray-800'}" title="এই লট সিলেক্ট করুন">${escHtml(x.lot)}: ${fk(x.bal)}</button>
+                <button type="button" data-lot="${escHtml(x.lot)}" onclick="pickLotFromChip(this.dataset.lot)" class="px-1.5 py-0.5 ${x.lot === cur ? 'bg-blue-100 text-blue-800' : 'bg-white text-gray-800'}" title="Select this lot">${escHtml(x.lot)}: ${fk(x.bal)}</button>
                 <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(cut)}" onclick="openLotMoveModal('RETURN', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-orange-100 text-orange-700" title="Return">↩</button>
                 <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(cut)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-rose-100 text-rose-700" title="Mark as Short">✂ Short</button></span>`).join('');
             const html = `<div class="flex items-center gap-1.5"><div class="shrink-0 leading-tight text-center"><div class="text-[10px] font-bold text-gray-500 truncate max-w-[72px]">👷 ${escHtml(cut)}</div><div class="text-[12px] font-extrabold text-blue-700">${fk(total)}</div></div>` +
-                (list.length ? `<div class="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 min-w-0 flex-1">${chips}</div>` : '<div class="text-[11px] text-gray-400 italic">কোনো লটের ব্যালেন্স বাকি নেই</div>') + '</div>';
+                (list.length ? `<div class="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 min-w-0 flex-1">${chips}</div>` : '<div class="text-[11px] text-gray-400 italic">No lot balance remaining</div>') + '</div>';
             if (html !== cutterPendingSig) { el.innerHTML = html; cutterPendingSig = html; }
             el.classList.remove('hidden');
         }
@@ -1510,7 +1537,7 @@
                     <button type="button" data-lot="${escHtml(x.lot)}" onclick="viewLotSummary(this.dataset.lot)" class="px-1.5 py-0.5 bg-white hover:bg-blue-50">${escHtml(x.lot)}: ${fk(x.bal)}</button>
                     <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('RETURN', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-orange-100 hover:bg-orange-200 text-orange-700">↩ Return</button>
                     <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700" title="Mark as Short">✂ Short</button></span>`).join('')}</div></div>`;
-            }).join('') : '<div class="text-[11px] text-gray-400 italic">কোনো কাটারের ঘরে মাল বাকি নেই।</div>';
+            }).join('') : '<div class="text-[11px] text-gray-400 italic">No stock remaining with any cutter.</div>';
             el.innerHTML = `<details ${lotCutterPendingOpen ? 'open' : ''} ontoggle="lotCutterPendingOpen=this.open" class="border border-blue-200 bg-blue-50/40 rounded-lg px-3 py-2"><summary class="font-bold text-xs text-blue-800 cursor-pointer">👷 Cutter-wise Pending Stock</summary><div class="mt-1.5">${body}</div></details>`;
         }
 
@@ -1567,9 +1594,9 @@
             if (m.length === 1 && m[0] !== lp.prev) { lpPick(sel, m[0]); return; }
             const cur = lp.prev;
             const opts = [];
-            if (cur && !m.includes(cur)) opts.push(`<option value="${escHtml(cur)}">✔ ${escHtml(cur)} (সিলেক্টেড)</option>`);
+            if (cur && !m.includes(cur)) opts.push(`<option value="${escHtml(cur)}">✔ ${escHtml(cur)} (selected)</option>`);
             m.forEach(n => opts.push(`<option value="${escHtml(n)}">${escHtml(n)} — ${escHtml(lpBadge(sel, n, lp.snap))}</option>`));
-            if (!m.length) opts.push('<option value="" disabled>কোনো লট পাওয়া যায়নি</option>');
+            if (!m.length) opts.push('<option value="" disabled>No lots found</option>');
             sel.innerHTML = opts.join('');
             sel.value = cur || '';
             if (!cur) sel.selectedIndex = -1;
@@ -1580,7 +1607,7 @@
             const wrap = document.createElement('div');
             wrap.className = 'lp-wrap flex flex-col gap-0.5 flex-1 min-w-0';
             const input = document.createElement('input');
-            input.type = 'text'; input.autocomplete = 'off'; input.placeholder = '🔍 লট খুঁজুন';
+            input.type = 'text'; input.autocomplete = 'off'; input.placeholder = '🔍 Search lot';
             input.setAttribute('autocapitalize', 'characters'); input.setAttribute('enterkeyhint', 'search');
             input.className = 'border border-gray-200 focus:border-blue-400 focus:outline-none px-1.5 py-0.5 rounded bg-gray-50 w-full text-center text-[11px] font-semibold text-gray-700';
             sel.parentNode.insertBefore(wrap, sel);
@@ -1619,9 +1646,9 @@
         }
         function openLotMoveModal(mode, lot, cutter) {
             const keys = Object.keys(lotData).sort();
-            if (!keys.length) { alert('আগে একটি লট যোগ করুন (LOT এর + বাটন)।'); return; }
+            if (!keys.length) { alert('Please add a lot first (use the + button next to LOT).'); return; }
             lotMoveMode = (mode === 'RETURN' || mode === 'SHORT') ? mode : 'ISSUE';
-            document.getElementById('lmTitle').innerText = lotMoveMode === 'ISSUE' ? '📤 গোডাউন → কাটারে ইস্যু' : (lotMoveMode === 'SHORT' ? '✂ Mark as Short (কাটারের ঘরে পড়ে থাকা ব্যালেন্স)' : '↩ Return Challan (কাটার → গোডাউন)');
+            document.getElementById('lmTitle').innerText = lotMoveMode === 'ISSUE' ? '📤 Godown → Issue to Cutter' : (lotMoveMode === 'SHORT' ? '✂ Mark as Short (leftover balance with cutter)' : '↩ Return Challan (Cutter → Godown)');
             const want = String(lot || getLot() || '').toUpperCase();
             const el = document.getElementById('lmLot');
             el.innerHTML = '<option value="">-- SELECT LOT --</option>' + keys.map(k => `<option value="${escHtml(k)}">${escHtml(k)}${lotIsClosed(k) ? ' ✓' : ''}</option>`).join('');
@@ -1661,23 +1688,23 @@
             if (!info) return;
             const lot = document.getElementById('lmLot').value;
             const cut = String(document.getElementById('lmCutter').value || '').toUpperCase();
-            if (!lot || !lotData[lot]) { info.innerHTML = 'লট সিলেক্ট করুন'; return; }
+            if (!lot || !lotData[lot]) { info.innerHTML = 'Select a lot'; return; }
             const kg = parseFloat(document.getElementById('lmKg').value) || 0;
             const gb = getLotGodownBal(lot);
             const cb = cut ? getCutterLotBal(lot, cut) : 0;
             const bad = kg > lmAvail() + 0.0005;
             const red = 'text-red-600';
             if (lotMoveMode === 'ISSUE') {
-                info.innerHTML = `গোডাউন ব্যালেন্স: ${fk(gb)}${cut ? ` | ${escHtml(cut)}-এর কাছে এখন: ${fk(cb)}` : ''}` +
-                    (kg > 0 ? `<br><span class="${bad ? red : 'text-green-700'}">ইস্যুর পর গোডাউন: ${fk(gb - kg)}${cut ? ` | ${escHtml(cut)}: ${fk(cb < -0.0005 ? kg : cb + kg)}` : ''}${bad ? ' — ব্যালেন্সের চেয়ে বেশি!' : ''}</span>` : '') +
-                    (cut && cb < -0.0005 ? `<br><span class="text-amber-600">আগের Excess ${fk(-cb)} kg আলাদা রেকর্ড হবে — নতুন ইস্যু থেকে কাটা যাবে না</span>` : '');
+                info.innerHTML = `Godown balance: ${fk(gb)}${cut ? ` | ${escHtml(cut)} now holds: ${fk(cb)}` : ''}` +
+                    (kg > 0 ? `<br><span class="${bad ? red : 'text-green-700'}">Godown after issue: ${fk(gb - kg)}${cut ? ` | ${escHtml(cut)}: ${fk(cb < -0.0005 ? kg : cb + kg)}` : ''}${bad ? ' — exceeds balance!' : ''}</span>` : '') +
+                    (cut && cb < -0.0005 ? `<br><span class="text-amber-600">Earlier excess of ${fk(-cb)} kg will be recorded separately — it will not be deducted from the new issue</span>` : '');
             } else if (lotMoveMode === 'SHORT') {
                 const sh = cut ? getCutterLotShort(lot, cut) : 0;
-                info.innerHTML = `${cut ? `${escHtml(cut)}-এর কাছে ব্যালেন্স: ${fk(cb)}` : 'কাটার সিলেক্ট করুন'}${cut && sh > 0 ? ` | এ পর্যন্ত Short: ${fk(sh)}` : ''}` +
-                    (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-rose-700'}">Short সেভের পর কাটারে: ${fk(cb - kg)}${bad ? ' — কাটারের ব্যালেন্সের চেয়ে বেশি!' : ''}</span>` : '');
+                info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'}${cut && sh > 0 ? ` | Short so far: ${fk(sh)}` : ''}` +
+                    (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-rose-700'}">Cutter after Short saved: ${fk(cb - kg)}${bad ? ' — exceeds cutter balance!' : ''}</span>` : '');
             } else {
-                info.innerHTML = `${cut ? `${escHtml(cut)}-এর কাছে ব্যালেন্স: ${fk(cb)}` : 'কাটার সিলেক্ট করুন'} | গোডাউন ব্যালেন্স: ${fk(gb)}` +
-                    (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-green-700'}">রিটার্নের পর কাটারে: ${fk(cb - kg)} | গোডাউন: ${fk(gb + kg)}${bad ? ' — কাটারের ব্যালেন্সের চেয়ে বেশি!' : ''}</span>` : '');
+                info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'} | Godown balance: ${fk(gb)}` +
+                    (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-green-700'}">Cutter after return: ${fk(cb - kg)} | Godown: ${fk(gb + kg)}${bad ? ' — exceeds cutter balance!' : ''}</span>` : '');
             }
         }
         function fillLotMoveAll() {
@@ -1688,16 +1715,16 @@
             const lot = document.getElementById('lmLot').value;
             const cut = String(document.getElementById('lmCutter').value || '').trim().toUpperCase();
             const kg = r3(document.getElementById('lmKg').value);
-            if (!lot || !lotData[lot]) { alert('লট সিলেক্ট করুন।'); return; }
-            if (!cut) { alert('কাটার সিলেক্ট করুন।'); return; }
-            if (!(kg > 0)) { alert('ওজন (KG) দিন — ০ এর বেশি হতে হবে।'); return; }
+            if (!lot || !lotData[lot]) { alert('Please select a lot.'); return; }
+            if (!cut) { alert('Please select a cutter.'); return; }
+            if (!(kg > 0)) { alert('Enter the weight (KG) — it must be greater than 0.'); return; }
             const avail = lmAvail();
             if (kg > avail + 0.0005) {
                 alert(lotMoveMode === 'ISSUE'
-                    ? `⚠️ গোডাউনে লট ${lot}-এর ব্যালেন্স মাত্র ${fk(avail)} kg — ${fk(kg)} kg ইস্যু করা যাবে না।`
+                    ? `⚠️ Godown balance of lot ${lot} is only ${fk(avail)} kg — cannot issue ${fk(kg)} kg.`
                     : (lotMoveMode === 'SHORT'
-                        ? `⚠️ ${cut}-এর কাছে লট ${lot}-এর ব্যালেন্স মাত্র ${fk(avail)} kg — ${fk(kg)} kg Short করা যাবে না।`
-                        : `⚠️ ${cut}-এর কাছে লট ${lot}-এর ব্যালেন্স মাত্র ${fk(avail)} kg — ${fk(kg)} kg রিটার্ন নেওয়া যাবে না।`));
+                        ? `⚠️ ${cut} holds only ${fk(avail)} kg of lot ${lot} — cannot mark ${fk(kg)} kg as Short.`
+                        : `⚠️ ${cut} holds only ${fk(avail)} kg of lot ${lot} — cannot return ${fk(kg)} kg.`));
                 return;
             }
             if (lotMoveMode === 'ISSUE') settleCutterExcess(lot, cut);
@@ -1711,7 +1738,7 @@
                 if (lotMoveMode === 'SHORT') lmAutoFillShort();
                 updateLotMoveInfo();
                 const info = document.getElementById('lmInfo');
-                if (info) info.innerHTML = `<span class="text-green-700">✔ ${fk(kg)} kg ${lotMoveMode === 'ISSUE' ? 'ইস্যু' : (lotMoveMode === 'SHORT' ? 'Short' : 'রিটার্ন')} সেভ হয়েছে</span><br>` + info.innerHTML;
+                if (info) info.innerHTML = `<span class="text-green-700">✔ ${fk(kg)} kg ${lotMoveMode === 'ISSUE' ? 'issued' : (lotMoveMode === 'SHORT' ? 'marked as Short' : 'returned')} and saved</span><br>` + info.innerHTML;
                 document.getElementById('lmKg').focus();
             } else {
                 closeLotMoveModal();
@@ -1758,7 +1785,7 @@
             const el = document.getElementById(id);
             if (!el) return;
             const set = new Set(cutterList); if (want) set.add(want);
-            el.innerHTML = '<option value="">-- কাটার (ঐচ্ছিক) --</option>' + Array.from(set).sort().map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+            el.innerHTML = '<option value="">-- Cutter (optional) --</option>' + Array.from(set).sort().map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
             el.value = want || '';
         }
         function lxFillRow(btn) {
@@ -1779,7 +1806,7 @@
             return Array.from(document.querySelectorAll('#lxRows .lx-row')).map(r => ({ lot: r.querySelector('.lx-lot').value, kg: r3(r.querySelector('.lx-kg').value), raw: r.querySelector('.lx-kg').value })).filter(x => x.lot || x.raw !== '');
         }
         function openLotXferModal(preLot) {
-            if (!Object.keys(lotData).length) { alert('আগে একটি লট যোগ করুন (LOT এর + বাটন)।'); return; }
+            if (!Object.keys(lotData).length) { alert('Please add a lot first (use the + button next to LOT).'); return; }
             document.getElementById('lxRows').innerHTML = '';
             document.getElementById('lxTarget').value = '';
             fillSimpleCutterSelect('lxCutter', '');
@@ -1802,37 +1829,37 @@
             const total = rows.reduce((a, x) => a + (x.kg > 0 ? x.kg : 0), 0);
             const tgt = String(document.getElementById('lxTarget').value || '').trim().toUpperCase();
             const over = rows.filter(x => x.lot && lotData[x.lot] && x.kg > getLotGodownBal(x.lot) + 0.0005);
-            let h = `মোট নেওয়া হবে: <span class="text-purple-700">${fk(total)} kg</span> (${rows.filter(x => x.lot && x.kg > 0).length} লট)`;
-            if (tgt) h += `<br>${lotData[tgt] ? `বিদ্যমান লট <b>${escHtml(tgt)}</b>-এ যোগ হবে (এখন গোডাউন: ${fk(getLotGodownBal(tgt))} → ${fk(getLotGodownBal(tgt) + total)})` : `নতুন লট <b>${escHtml(tgt)}</b> তৈরি হবে (${fk(total)} kg)`}`;
-            if (over.length) h += `<br><span class="text-red-600">⚠️ ব্যালেন্সের চেয়ে বেশি: ${over.map(x => escHtml(x.lot)).join(', ')}</span>`;
+            let h = `Total to take: <span class="text-purple-700">${fk(total)} kg</span> (${rows.filter(x => x.lot && x.kg > 0).length} lots)`;
+            if (tgt) h += `<br>${lotData[tgt] ? `Will be added to existing lot <b>${escHtml(tgt)}</b> (Godown now: ${fk(getLotGodownBal(tgt))} → ${fk(getLotGodownBal(tgt) + total)})` : `New lot <b>${escHtml(tgt)}</b> will be created (${fk(total)} kg)`}`;
+            if (over.length) h += `<br><span class="text-red-600">⚠️ Exceeds balance: ${over.map(x => escHtml(x.lot)).join(', ')}</span>`;
             const ic = (document.getElementById('lxCutter') || {}).value, ik = r3((document.getElementById('lxIssueKg') || {}).value);
-            if (ic && ik > 0) h += `<br><span class="${ik > total + (lotData[tgt] ? getLotGodownBal(tgt) : 0) + 0.0005 ? 'text-red-600' : 'text-sky-700'}">📤 ${escHtml(ic)}-কে ইস্যু: ${fk(ik)} kg</span>`;
+            if (ic && ik > 0) h += `<br><span class="${ik > total + (lotData[tgt] ? getLotGodownBal(tgt) : 0) + 0.0005 ? 'text-red-600' : 'text-sky-700'}">📤 Issue to ${escHtml(ic)}: ${fk(ik)} kg</span>`;
             info.innerHTML = h;
         }
         function saveLotXfer() {
             const rows = lxCollect().filter(x => x.lot || x.kg > 0);
             const tgt = String(document.getElementById('lxTarget').value || '').trim().toUpperCase();
-            if (!rows.length) { alert('কোন লট থেকে কত কেজি নেবেন তা দিন।'); return; }
+            if (!rows.length) { alert('Enter which lot(s) to take from and how many kg.'); return; }
             const seen = new Set();
             for (const x of rows) {
-                if (!x.lot || !lotData[x.lot]) { alert('প্রতিটি সারিতে লট সিলেক্ট করুন।'); return; }
-                if (seen.has(x.lot)) { alert(`লট ${x.lot} দুইবার সিলেক্ট করা হয়েছে — একবারই দিন।`); return; }
+                if (!x.lot || !lotData[x.lot]) { alert('Select a lot in every row.'); return; }
+                if (seen.has(x.lot)) { alert(`Lot ${x.lot} is selected twice — enter it only once.`); return; }
                 seen.add(x.lot);
-                if (!(x.kg > 0)) { alert(`লট ${x.lot}-এর কেজি দিন (০ এর বেশি)।`); return; }
+                if (!(x.kg > 0)) { alert(`Enter kg for lot ${x.lot} (greater than 0).`); return; }
                 const b = getLotGodownBal(x.lot);
-                if (x.kg > b + 0.0005) { alert(`⚠️ গোডাউনে লট ${x.lot}-এর ব্যালেন্স মাত্র ${fk(b)} kg — ${fk(x.kg)} kg নেওয়া যাবে না।`); return; }
+                if (x.kg > b + 0.0005) { alert(`⚠️ Godown balance of lot ${x.lot} is only ${fk(b)} kg — cannot take ${fk(x.kg)} kg.`); return; }
             }
-            if (!tgt) { alert('নতুন (বা টার্গেট) লট নম্বর দিন।'); return; }
-            if (seen.has(tgt)) { alert('টার্গেট লট আর সোর্স লট একই হতে পারবে না।'); return; }
+            if (!tgt) { alert('Enter the new (or target) lot number.'); return; }
+            if (seen.has(tgt)) { alert('Target lot and source lot cannot be the same.'); return; }
             const existed = !!lotData[tgt];
             const total = r3(rows.reduce((a, x) => a + x.kg, 0));
-            if (existed && !confirm(`লট ${tgt} আগে থেকেই আছে — ${fk(total)} kg তাতে যোগ করবেন?`)) return;
+            if (existed && !confirm(`Lot ${tgt} already exists — add ${fk(total)} kg to it?`)) return;
             const ic = String(document.getElementById('lxCutter').value || '').trim().toUpperCase();
             const ik = r3(document.getElementById('lxIssueKg').value);
             if (ic && ik > 0) {
                 const avail = r3(total + (existed ? getLotGodownBal(tgt) : 0));
-                if (ik > avail + 0.0005) { alert(`⚠️ কাটারে ইস্যু ${fk(ik)} kg — কিন্তু লট ${tgt}-এ মাত্র ${fk(avail)} kg আছে।`); return; }
-            } else if (ik > 0 && !ic) { alert('ইস্যুর জন্য CUTTER সিলেক্ট করুন (অথবা ISSUE KG ফাঁকা রাখুন)।'); return; }
+                if (ik > avail + 0.0005) { alert(`⚠️ Issue to cutter is ${fk(ik)} kg — but lot ${tgt} has only ${fk(avail)} kg.`); return; }
+            } else if (ik > 0 && !ic) { alert('Select a CUTTER for the issue (or leave ISSUE KG empty).'); return; }
             const tid = lotUid(), ts = lotNowStr();
             if (!existed) lotData[tgt] = { lotNo: tgt, weight: 0, origin: { tid, ts, from: rows.map(x => ({ lot: x.lot, kg: x.kg })) } };
             rows.forEach(x => {
@@ -1886,7 +1913,7 @@
             if (want && !lotData[want]) active.push(want);
             const opt = c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`;
             el.innerHTML = '<option value="">-- SELECT LOT --</option>' + active.map(opt).join('') +
-                (closed.length ? `<optgroup label="✓ CLOSED (ব্যালেন্স ০)">${closed.map(opt).join('')}</optgroup>` : '');
+                (closed.length ? `<optgroup label="✓ CLOSED (balance 0)">${closed.map(opt).join('')}</optgroup>` : '');
             el.value = want;
             lpRefresh(el);
             refreshLotInfo();
@@ -1931,9 +1958,9 @@
                         if (w > avail + 0.0005) {
                             const ex = r3(w - avail), basis = getCutterIssueBasis(no, cut);
                             const okEx = ex <= r3(basis * EXCESS_LIMIT_PCT / 100) + 0.0005;
-                            l2 += ` | <span class="${okEx ? 'text-amber-600' : 'text-red-600'}">এই চালান ${fk(w)} → Excess +${fk(ex)}${basis > 0 ? ' (' + (ex / basis * 100).toFixed(2) + '%)' : ''}${okEx ? '' : ' ⚠️'}</span>`;
+                            l2 += ` | <span class="${okEx ? 'text-amber-600' : 'text-red-600'}">This challan ${fk(w)} → Excess +${fk(ex)}${basis > 0 ? ' (' + (ex / basis * 100).toFixed(2) + '%)' : ''}${okEx ? '' : ' ⚠️'}</span>`;
                         } else {
-                            l2 += ` | <span class="text-green-700">এই চালান ${fk(w)} → ${fk(avail - w)}</span>`;
+                            l2 += ` | <span class="text-green-700">This challan ${fk(w)} → ${fk(avail - w)}</span>`;
                         }
                     }
                     h += `<div>${l2}</div>`;
@@ -1990,13 +2017,13 @@
             const leC = String(document.getElementById('leCutter').value || '').trim().toUpperCase();
             const leK = r3(document.getElementById('leKg').value);
             if (leK > 0) {
-                if (!leC) { alert('ইস্যুর জন্য CUTTER সিলেক্ট করুন (অথবা ISSUE KG ফাঁকা রাখুন)।'); return; }
+                if (!leC) { alert('Select a CUTTER for the issue (or leave ISSUE KG empty).'); return; }
                 const av = r3(weight + (old ? lotLedgerSum(old, 'IN') - lotLedgerSum(old, 'OUT') - getLotIssued(old) + getLotReturned(old) : 0));
-                if (leK > av + 0.0005) { alert(`⚠️ ইস্যু ${fk(leK)} kg — কিন্তু গোডাউনে লটের ব্যালেন্স মাত্র ${fk(av)} kg।`); return; }
+                if (leK > av + 0.0005) { alert(`⚠️ Issue of ${fk(leK)} kg — but the lot balance in the Godown is only ${fk(av)} kg.`); return; }
             }
             if (old && weight !== oldRec.weight) {
                 const newBal = r3(weight + lotLedgerSum(old, 'IN') - lotLedgerSum(old, 'OUT') - getLotIssued(old) + getLotReturned(old));
-                if (newBal < -0.0005 && !confirm(`এই ওজনে গোডাউনের ব্যালেন্স ${fk(newBal)} kg (মাইনাস) হয়ে যাবে। তবুও সেভ করবেন?`)) return;
+                if (newBal < -0.0005 && !confirm(`With this weight the Godown balance would become ${fk(newBal)} kg (negative). Save anyway?`)) return;
             }
             if (old && no !== old) {
                 lotLedger.forEach(e => { if (e.lot === old) e.lot = no; if (e.ref === old) e.ref = no; });
@@ -2075,7 +2102,7 @@
                 return;
             }
             if (!keys.length) {
-                wrap.innerHTML = `<div class="text-center text-xs text-gray-400 py-4 italic bg-gray-50 rounded border border-dashed border-gray-200">${hideClosed && closedCount ? `সব লট Closed (${closedCount}টি লুকানো আছে)।` : 'No lot found for this search.'}</div>`;
+                wrap.innerHTML = `<div class="text-center text-xs text-gray-400 py-4 italic bg-gray-50 rounded border border-dashed border-gray-200">${hideClosed && closedCount ? `All lots are Closed (${closedCount} hidden).` : 'No lot found for this search.'}</div>`;
                 return;
             }
             const th = 'px-2 py-1.5 border border-gray-300 text-center';
@@ -2103,7 +2130,7 @@
             wrap.innerHTML = `<div class="overflow-x-auto border border-gray-200 rounded"><table class="w-full border-collapse text-[11px]">
                 <thead class="bg-gray-100 font-bold text-gray-700"><tr>
                     <th class="${th}">Lot No</th><th class="${th}">Godown Wt</th><th class="${th}">Issued</th><th class="${th}">Returned</th><th class="${th}">Used (Challan)</th><th class="${th}">Godown Bal</th><th class="${th}">Cutter Bal</th><th class="${th}">Excess</th><th class="${th}">Short</th><th class="${th}">Status</th><th class="${th}">Challans</th><th class="${th}">View</th><th class="${th}">Edit</th><th class="${th}">Delete</th>
-                </tr></thead><tbody>${rows}</tbody></table></div>${hideClosed && closedCount ? `<div class="text-[10px] text-gray-400 mt-1">${closedCount}টি Closed লট লুকানো আছে (সার্চ করলে দেখাবে)</div>` : ''}`;
+                </tr></thead><tbody>${rows}</tbody></table></div>${hideClosed && closedCount ? `<div class="text-[10px] text-gray-400 mt-1">${closedCount} Closed lot(s) hidden (shown when searching)</div>` : ''}`;
         }
         function buildLotLedgerSection(no) {
             const tot = getLotGodownTotal(no), iss = getLotIssued(no), ret = getLotReturned(no), used = getLotUsed(no);
@@ -2135,7 +2162,7 @@
                     <button type="button" data-lot="${escHtml(no)}" onclick="openLotMoveModal('SHORT', this.dataset.lot)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2 py-1 rounded text-[11px]" title="Mark as Short">✂ Short</button>
                     <button type="button" data-lot="${escHtml(no)}" onclick="openLotXferModal(this.dataset.lot)" class="bg-purple-500 hover:bg-purple-600 text-white font-bold px-2 py-1 rounded text-[11px]">🔀 New Lot / Merge</button>
                 </div>
-                ${lotData[no] && lotData[no].origin && Array.isArray(lotData[no].origin.from) ? `<div class="text-[11px] text-purple-700 font-semibold">তৈরি হয়েছে: ${lotData[no].origin.from.map(f => escHtml(f.lot) + ' (' + fk(f.kg) + ')').join(' + ')}</div>` : ''}
+                ${lotData[no] && lotData[no].origin && Array.isArray(lotData[no].origin.from) ? `<div class="text-[11px] text-purple-700 font-semibold">Created from: ${lotData[no].origin.from.map(f => escHtml(f.lot) + ' (' + fk(f.kg) + ')').join(' + ')}</div>` : ''}
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     ${chip('Godown Total', fk(tot))}
                     ${chip('Issued to Cutters', fk(iss), 'text-sky-700')}
@@ -2149,11 +2176,11 @@
                 <div class="font-bold text-xs text-gray-700">Cutter-wise Balance</div>
                 ${cuts.length ? `<div class="overflow-x-auto border border-gray-200 rounded bg-white"><table class="w-full border-collapse text-[11px]"><thead class="bg-gray-100 font-bold text-gray-700"><tr>
                     <th class="${td}">Cutter</th><th class="${td}">Issued</th><th class="${td}">Returned</th><th class="${td}">Used</th><th class="${td}">Excess</th><th class="${td}">Short</th><th class="${td}">Balance</th><th class="${td}">Action</th>
-                </tr></thead><tbody>${cutRows}</tbody></table></div>` : '<div class="text-center text-xs text-gray-400 py-2 italic">এখনো কোনো কাটারে ইস্যু হয়নি।</div>'}
+                </tr></thead><tbody>${cutRows}</tbody></table></div>` : '<div class="text-center text-xs text-gray-400 py-2 italic">Nothing issued to any cutter yet.</div>'}
                 <div class="font-bold text-xs text-gray-700">Movements (${lotLedger.filter(e => e.lot === no).length})</div>
                 ${moves ? `<div class="overflow-x-auto border border-gray-200 rounded bg-white max-h-48 overflow-y-auto"><table class="w-full border-collapse text-[11px]"><thead class="bg-gray-100 font-bold text-gray-700"><tr>
                     <th class="${td}">Date</th><th class="${td}">Type</th><th class="${td}">Cutter / Ref</th><th class="${td}">Kg</th><th class="${td}"></th>
-                </tr></thead><tbody>${moves}</tbody></table></div>` : '<div class="text-center text-xs text-gray-400 py-2 italic">কোনো মুভমেন্ট নেই।</div>'}`;
+                </tr></thead><tbody>${moves}</tbody></table></div>` : '<div class="text-center text-xs text-gray-400 py-2 italic">No movements.</div>'}`;
         }
         function viewLotSummary(lotNo) {
             const box = document.getElementById('lotSummaryBox');
@@ -5003,7 +5030,7 @@
             });
 
             if (!hasAnyInput) {
-                alert("চালানে কোনো তথ্য ইনপুট করা হয়নি। সাবমিট করার জন্য দয়া করে অন্তত একটি ঘরে তথ্য দিন।");
+                alert("No data has been entered in the challan. Please fill in at least one field before submitting.");
                 return;
             }
             
