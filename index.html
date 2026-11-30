@@ -263,7 +263,7 @@
                 </div>
 
                 <!-- Strict Single Line Metrics Input Row -->
-                <div id="standardMetricsRow" class="flex flex-nowrap justify-center items-end gap-3 no-print mt-2 w-full max-w-md mx-auto">
+                <div id="standardMetricsRow" class="flex flex-nowrap justify-center items-start gap-3 no-print mt-2 w-full max-w-md mx-auto">
                     <div class="flex flex-col items-center gap-1 flex-1 min-w-0">
                         <span class="font-bold text-gray-700 text-[10px] sm:text-[11px] tracking-wide text-center block h-8 flex items-center justify-center">STANDARD CONSUMPTION</span>
                         <input type="text" id="consumptionInput" inputmode="decimal" placeholder="VALUE" class="border border-gray-300 focus:outline-none p-1 rounded bg-white w-full max-w-[110px] text-center font-semibold text-gray-800" oninput="this.value = this.value.toUpperCase(); updateConsumption(this.value)" onblur="if(this.value!='' && !isNaN(this.value)) { this.value=parseFloat(this.value).toFixed(5); updateConsumption(this.value); }">
@@ -438,6 +438,11 @@
             </div>
         </div>
 
+        <!-- Quick variance ON/OFF (right in front of the table) -->
+        <div class="no-print flex justify-end mb-2">
+            <button type="button" onclick="toggleVarQuick()" title="Tap to turn variance display on/off" aria-label="Toggle variance" class="var-quick-btn border border-gray-300 bg-gray-100 text-gray-700 font-bold px-3 py-1.5 rounded text-xs shadow-sm transition select-none">📊 Variance: <span class="var-quick-state">OFF</span></button>
+        </div>
+
         <!-- Items Table Container for Horizontal Scroll on Mobile -->
         <div class="challan-table-scroll border border-gray-200 rounded-md mb-6">
             <table id="challanMainTable" class="text-left">
@@ -506,7 +511,7 @@
                             <div class="row-tcons-ref no-print leading-tight"></div>
                         </td>
                         <td class="p-2 border border-gray-300 text-center no-print">
-                            <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                            <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                         </td>
                     </tr>
                 </tbody>
@@ -553,6 +558,7 @@
         <div class="mb-6 no-print flex flex-wrap gap-2">
             <button onclick="addRow()" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition">+ Add Item</button>
             <button onclick="sortBySize()" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition">Sort by Size</button>
+            <button type="button" onclick="toggleVarQuick()" title="Tap to turn variance display on/off" aria-label="Toggle variance" class="var-quick-btn border border-gray-300 bg-gray-100 text-gray-700 font-bold px-4 py-2 rounded text-sm shadow-sm transition select-none">📊 Variance: <span class="var-quick-state">OFF</span></button>
         </div>
 
         <!-- Action Buttons Bar -->
@@ -1276,7 +1282,7 @@
             try { refreshLotInfo(); } catch (_) {}
         }
         function addCutter() {
-            const name = String(prompt('Cutter-er naam likhun:') || '').trim().toUpperCase();
+            const name = String(prompt('Enter cutter name:') || '').trim().toUpperCase();
             if (!name) return;
             renderCutterSelect(name);
             saveCutters();
@@ -1284,11 +1290,11 @@
         }
         function renameCutter(target) {
             const old = String(target || getCutter() || '');
-            if (!old) { alert('Age list theke ekjon cutter select korun.'); return; }
+            if (!old) { alert('Please select a cutter from the list first.'); return; }
             const prevSel = getCutter();
-            const name = String(prompt('Notun naam:', old) || '').trim().toUpperCase();
+            const name = String(prompt('New name:', old) || '').trim().toUpperCase();
             if (!name || name === old) return;
-            if (cutterList.includes(name)) { alert('Ei naam agei ache.'); return; }
+            if (cutterList.includes(name)) { alert('This name already exists.'); return; }
             cutterList = cutterList.map(c => c === old ? name : c);
             lotLedger.forEach(e => { if (e.cutter === old) e.cutter = name; });
             saveLots();
@@ -1306,8 +1312,8 @@
         }
         function deleteCutter(target) {
             const old = String(target || getCutter() || '');
-            if (!old) { alert('Age list theke ekjon cutter select korun.'); return; }
-            if (!confirm(old + ' ke list theke muche felbo? (Purono history te naam thakbe.)')) return;
+            if (!old) { alert('Please select a cutter from the list first.'); return; }
+            if (!confirm('Remove ' + old + ' from the list? (The name will remain in old history.)')) return;
             const prevSel = getCutter();
             cutterList = cutterList.filter(c => c !== old);
             saveCutters();
@@ -1321,7 +1327,7 @@
             if (!box) return;
             box.innerHTML = '';
             if (!cutterList.length) {
-                box.innerHTML = '<p class="text-xs text-gray-500">Kono cutter nei. "+" diye add korun.</p>';
+                box.innerHTML = '<p class="text-xs text-gray-500">No cutters yet. Use "+" to add one.</p>';
                 return;
             }
             cutterList.forEach(name => {
@@ -1333,12 +1339,12 @@
                 const ed = document.createElement('button');
                 ed.type = 'button';
                 ed.className = 'bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-2 py-1 rounded transition';
-                ed.textContent = 'Edit';
+                ed.textContent = '✏️'; ed.title = 'Edit';
                 ed.onclick = () => cutterMgrEdit(name);
                 const del = document.createElement('button');
                 del.type = 'button';
                 del.className = 'bg-red-500 hover:bg-red-600 text-white text-[11px] font-bold px-2 py-1 rounded transition';
-                del.textContent = 'Delete';
+                del.textContent = '🗑️'; del.title = 'Delete';
                 del.onclick = () => cutterMgrDelete(name);
                 row.append(label, ed, del);
                 box.appendChild(row);
@@ -2112,19 +2118,19 @@
         function addLot() { openLotEditModal(null); }
         function editLot() {
             const old = getLot();
-            if (!old) { alert('Age list theke ekta lot select korun.'); return; }
+            if (!old) { alert('Please select a lot from the list first.'); return; }
             openLotEditModal(old);
         }
         function saveLotFromModal() {
             const no = String(document.getElementById('lotNoInput').value || '').trim().toUpperCase();
             const wRaw = String(document.getElementById('lotWeightInput').value || '').trim();
-            if (!no) { alert('Lot No dewa dorkar.'); return; }
+            if (!no) { alert('Lot No is required.'); return; }
             const wNum = wRaw === '' ? 0 : parseFloat(wRaw);
-            if (isNaN(wNum) || wNum < 0) { alert('Lot Weight thik number hote hobe.'); return; }
+            if (isNaN(wNum) || wNum < 0) { alert('Lot Weight must be a valid number.'); return; }
             const weight = Number(wNum.toFixed(3));
             const old = lotEditOld;
             const curSel = getLot();
-            if ((!old || no !== old) && lotData[no]) { alert('Ei Lot No agei ache.'); return; }
+            if ((!old || no !== old) && lotData[no]) { alert('This Lot No already exists.'); return; }
             const oldRec = old ? lotData[old] : null;
             const leC = String(document.getElementById('leCutter').value || '').trim().toUpperCase();
             const leK = r3(document.getElementById('leKg').value);
@@ -2160,11 +2166,11 @@
         }
         function deleteLot() {
             const old = getLot();
-            if (!old) { alert('Age list theke ekta lot select korun.'); return; }
+            if (!old) { alert('Please select a lot from the list first.'); return; }
             deleteLotByName(old);
         }
         function deleteLotByName(old) {
-            if (!confirm(old + ' ke list theke muche felbo? (Purono history te Lot No thakbe.)')) return;
+            if (!confirm('Remove ' + old + ' from the list? (The Lot No will remain in old history.)')) return;
             const curSel = getLot();
             delete lotData[old];
             lotLedger = lotLedger.filter(e => e.lot !== old);
@@ -2234,9 +2240,9 @@
                     <td class="${td} ${o.sht > 0.0005 ? 'font-bold text-rose-600' : 'text-gray-400'}">${fk(o.sht)}</td>
                     <td class="${td}">${closed ? '<span class="text-green-700 font-bold">✓ Closed</span>' : 'Active'}</td>
                     <td class="${td}">${cnt}</td>
-                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" onclick="viewLotSummary(this.dataset.lot)" class="text-blue-600 hover:text-blue-800 font-bold">View</button></td>
-                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" onclick="openLotEditModal(this.dataset.lot)" class="text-amber-600 hover:text-amber-800 font-bold">Edit</button></td>
-                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" onclick="deleteLotByName(this.dataset.lot)" class="text-red-600 hover:text-red-800 font-bold">Delete</button></td>
+                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" onclick="viewLotSummary(this.dataset.lot)" class="text-blue-600 hover:text-blue-800 font-bold" title="View" aria-label="View">👁️</button></td>
+                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" onclick="openLotEditModal(this.dataset.lot)" class="text-amber-600 hover:text-amber-800 font-bold" title="Edit" aria-label="Edit">✏️</button></td>
+                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" onclick="deleteLotByName(this.dataset.lot)" class="text-red-600 hover:text-red-800 font-bold" title="Delete" aria-label="Delete">🗑️</button></td>
                 </tr>`;
             }).join('');
             wrap.innerHTML = `<div class="overflow-x-auto border border-gray-200 rounded"><table class="w-full border-collapse text-[11px]">
@@ -2488,7 +2494,7 @@
                                 <div class="row-tcons-ref no-print leading-tight"></div>
                             </td>
                             <td class="p-2 border border-gray-300 text-center no-print">
-                                <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                                <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                             </td>
                         `;
                         tbody.appendChild(tr);
@@ -3464,8 +3470,19 @@
             if (document.activeElement !== l) l.value = (o.limit !== undefined ? o.limit : '');
             updateVarBadge();
         }
+        function toggleVarQuick() {
+            const c = document.getElementById('varianceCheck'); if (!c) return;
+            syncVarUI();            // load this quality's saved state + limit first
+            c.checked = !c.checked;
+            onVarChange();          // saves, refreshes the badge/buttons and recalculates
+        }
         function updateVarBadge() {
             const b = document.getElementById('varianceStatusBadge'), c = document.getElementById('varianceCheck'); if (!b || !c) return;
+            document.querySelectorAll('.var-quick-btn').forEach(q => {
+                const sp = q.querySelector('.var-quick-state'); if (sp) sp.textContent = c.checked ? 'ON' : 'OFF';
+                q.classList.toggle('bg-green-100', c.checked); q.classList.toggle('text-green-800', c.checked); q.classList.toggle('border-green-400', c.checked);
+                q.classList.toggle('bg-gray-100', !c.checked); q.classList.toggle('text-gray-700', !c.checked); q.classList.toggle('border-gray-300', !c.checked);
+            });
             b.textContent = c.checked ? 'ON' : 'OFF';
             b.className = 'text-[9px] font-bold px-1.5 rounded ' + (c.checked ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600');
         }
@@ -4825,7 +4842,7 @@
                             mergeImportedEntry(JSON.parse(dataTag.textContent));
                             return;
                         }
-                        alert("Ei HTML file theke challan data pawa jay nai.");
+                        alert("Could not find any challan data in this HTML file.");
                         return;
                     }
 
@@ -4838,7 +4855,7 @@
                     }
                     
                     if (importedObj.qualityData && importedObj.qualityGsmData && importedObj.items) {
-                        if (!confirm("Eta ekta full backup file. Import korle apnar ekhon er shob data (quality, table, history) replace hoye jabe. Continue korben?")) {
+                        if (!confirm("This is a full backup file. Importing it will replace all your current data (quality, table, history). Continue?")) {
                             return;
                         }
                         for (let key in qualityData) delete qualityData[key];
@@ -4938,7 +4955,7 @@
                                     <div class="row-tcons-ref no-print leading-tight"></div>
                                 </td>
                                 <td class="p-2 border border-gray-300 text-center no-print">
-                                    <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                                    <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                                 </td>
                             `;
                             tbody.appendChild(tr);
@@ -5056,7 +5073,7 @@
                             <div class="row-tcons-ref no-print leading-tight"></div>
                         </td>
                         <td class="p-2 border border-gray-300 text-center no-print">
-                            <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                            <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                         </td>
                     </tr>
                 `;
@@ -5134,7 +5151,7 @@
                         <div class="row-tcons-ref no-print leading-tight"></div>
                     </td>
                     <td class="p-2 border border-gray-300 text-center no-print">
-                        <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                        <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                     </td>
                 </tr>
             `;
@@ -5451,7 +5468,7 @@
                             <div class="row-tcons-ref no-print leading-tight"></div>
                         </td>
                         <td class="p-2 border border-gray-300 text-center no-print">
-                            <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                            <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                         </td>
                     `;
                     tbody.appendChild(tr);
@@ -5710,7 +5727,7 @@
                     <div class="row-tcons-ref no-print leading-tight"></div>
                 </td>
                 <td class="p-2 border border-gray-300 text-center no-print">
-                    <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold">X</button>
+                    <button onclick="deleteRow(this)" class="text-red-500 hover:text-red-700 font-bold" title="Delete row" aria-label="Delete row">❌</button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -6090,17 +6107,17 @@
         function mergeImportedEntry(payload) {
             const entry = normalizeHistoryEntry(payload && payload.entry);
             if (!entry || !entry.items.length) {
-                alert("Ei file e kono valid challan data paoa jay nai.");
+                alert("No valid challan data was found in this file.");
                 return false;
             }
             const quality = String(entry.quality || '').toUpperCase().trim();
-            if (!quality) { alert("File e quality name nai."); return false; }
+            if (!quality) { alert("The file has no quality name."); return false; }
             entry.quality = quality;
 
             const dup = historyData.some(h => h && h.quality === quality && h.timestamp === entry.timestamp &&
                 String(h.totalPics) === String(entry.totalPics) && String(h.totalWeight) === String(entry.totalWeight) &&
                 (h.items || []).length === entry.items.length);
-            if (dup && !confirm("Ei entry ta agei history te ache. Abar import korben?")) return false;
+            if (dup && !confirm("This entry already exists in history. Import it again?")) return false;
 
             let qualityAdded = false;
             if (qualityData[quality] === undefined) {
@@ -6141,10 +6158,10 @@
             renderHistory();
             saveState();
 
-            let msg = `Import hoyeche: ${quality}` + (qualityAdded ? " (notun quality add hoyeche)" : "") +
-                `\nSlip: ${entry.slipNoRange || '-'} | Rows: ${entry.items.length} | Pics: ${entry.totalPics || '-'}\nHistory te save kora hoyeche.`;
+            let msg = `Imported: ${quality}` + (qualityAdded ? " (new quality added)" : "") +
+                `\nSlip: ${entry.slipNoRange || '-'} | Rows: ${entry.items.length} | Pics: ${entry.totalPics || '-'}\nSaved to history.`;
             alert(msg);
-            if (confirm("Ekhon ei entry ta table e load korben? (Apnar current table er data replace hobe)")) {
+            if (confirm("Load this entry into the table now? (Your current table data will be replaced.)")) {
                 loadHistoryItem(newIndex);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
@@ -6321,7 +6338,7 @@ ${buildEmbeddedEntryTag(entry)}
             const item = historyData[index];
             if (!item) return;
             const view = ensureEntryView(index);
-            if (!view) { alert('Ei record er table data toiri kora jay nai.'); return; }
+            if (!view) { alert('Could not build table data for this record.'); return; }
             const name = challanFileName(item.qualityRemarks || view.remarks, item.quality);
             reliableDownloadBlob(new Blob([renderChallanHtml(view, item, name)], { type: 'text/html;charset=utf-8;' }), `${name}.html`);
         }
@@ -6335,7 +6352,7 @@ ${buildEmbeddedEntryTag(entry)}
             if (modalQuality) modalQuality.innerText = item.quality || '';
             const container = document.getElementById('showModalContent');
             if (!container) return;
-            if (!view) { container.innerHTML = '<div class="text-xs text-gray-500 p-3">Table data toiri kora jay nai.</div>'; document.getElementById('showModal').classList.remove('hidden'); return; }
+            if (!view) { container.innerHTML = '<div class="text-xs text-gray-500 p-3">Could not build table data.</div>'; document.getElementById('showModal').classList.remove('hidden'); return; }
 
             const idxOf = re => view.ths.findIndex(h => re.test(h.toLowerCase()));
             const bi = idxOf(/^(b\.?\s*cons|body\s*mtr\/pc)/), ti = idxOf(/^(t\.?\s*cons|total\s*mtr\/pc)/);
@@ -6603,28 +6620,28 @@ ${buildEmbeddedEntryTag(entry)}
 
     </script>
 
-<!-- ===== Google Drive Sync via Apps Script (login lage na; URL ei modal e dewa hoy, code e kono key nai) ===== -->
+<!-- ===== Google Drive Sync via Apps Script (no login needed; the URL is entered in this modal, no key is stored in the code) ===== -->
 <div id="gdModal" class="no-print" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:12px">
   <div style="background:#fff;border-radius:10px;max-width:460px;width:100%;padding:16px;font-size:13px;max-height:92vh;overflow:auto;color:#111">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:15px">☁ Google Drive Sync</b><button onclick="gdCloseModal()" style="font-size:18px;padding:0 6px">✕</button></div>
     <label for="gdUrl" style="font-weight:600">Web App URL</label>
     <input id="gdUrl" type="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px;margin:4px 0 8px;font-size:12px">
-    <label for="gdSecret" style="font-weight:600">Secret (script e jeta diyechen)</label>
+    <label for="gdSecret" style="font-weight:600">Secret (the one you set in the script)</label>
     <input id="gdSecret" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;border:1px solid #cbd5e1;border-radius:6px;padding:7px;margin:4px 0 8px;font-size:12px">
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
       <button onclick="gdConnect()" style="background:#0284c7;color:#fff;padding:6px 10px;border-radius:6px;font-weight:600">Save &amp; Connect</button>
       <button onclick="gdSyncNow()" style="background:#16a34a;color:#fff;padding:6px 10px;border-radius:6px">Sync now</button>
-      <button onclick="gdRestore()" style="background:#d97706;color:#fff;padding:6px 10px;border-radius:6px">Drive theke Restore</button>
+      <button onclick="gdRestore()" style="background:#d97706;color:#fff;padding:6px 10px;border-radius:6px">Restore from Drive</button>
       <button onclick="gdDisconnect()" style="background:#dc2626;color:#fff;padding:6px 10px;border-radius:6px">Disconnect</button>
     </div>
     <div id="gdStatus" style="background:#f1f5f9;border-radius:6px;padding:8px;margin-bottom:8px;word-break:break-word">Status: Off</div>
-    <details><summary style="cursor:pointer;font-weight:600">Web App URL kibhabe pabo? (ekbar-i setup)</summary>
+    <details><summary style="cursor:pointer;font-weight:600">How do I get the Web App URL? (one-time setup)</summary>
       <ol style="margin:6px 0 0 18px;list-style:decimal;line-height:1.6">
         <li>script.google.com → New project</li>
-        <li>Apps_Script_Code.gs file er code pura paste korun, upore SECRET e nijer ekta password din</li>
+        <li>Paste the full code from the Apps_Script_Code.gs file, and set your own password in SECRET at the top</li>
         <li>Deploy → New deployment → type: <b>Web app</b> → Execute as: <b>Me</b> → Who has access: <b>Anyone</b> → Deploy</li>
-        <li>Google ekbar permission chaibe (Advanced → Go to project → Allow). Eta apnar nijer script, ekbar-i</li>
-        <li>Je <b>Web app URL</b> pabe ota ar Secret upore paste korun</li>
+        <li>Google will ask for permission once (Advanced → Go to project → Allow). This is your own script, and it is a one-time step</li>
+        <li>Paste the <b>Web app URL</b> you receive, along with the Secret, above</li>
       </ol>
     </details>
   </div>
@@ -6646,7 +6663,7 @@ ${buildEmbeddedEntryTag(entry)}
     if ($('gdStatus')) $('gdStatus').textContent = 'Status: ' + lastMsg;
   }
 
-  // Auto-save hook: kono synced key change hole Drive e push
+  // Auto-save hook: push to Drive whenever a synced key changes
   const _set = Storage.prototype.setItem, _rem = Storage.prototype.removeItem;
   function touched(self, k) { if (self === LS && !restoring && synced(k)) markDirty(); }
   Storage.prototype.setItem = function (k, v) { _set.call(this, k, v); touched(this, k); };
@@ -6654,7 +6671,7 @@ ${buildEmbeddedEntryTag(entry)}
   function markDirty() {
     s(K.dirty, '1');
     if (g(K.on) !== '1') return;
-    status('Pending…', 'Change save hoyeche, Drive e upload hobe…');
+    status('Pending…', 'Change saved, will upload to Drive…');
     clearTimeout(timer); timer = setTimeout(() => sync(), 3000);
   }
   document.addEventListener('visibilitychange', () => {
@@ -6663,14 +6680,14 @@ ${buildEmbeddedEntryTag(entry)}
     if (document.visibilityState === 'visible') sync();
   });
 
-  // ---- Apps Script call (text/plain => CORS preflight lage na) ----
+  // ---- Apps Script call (text/plain => no CORS preflight needed) ----
   async function call(payload) {
     const url = g(K.url);
-    if (!url) throw new Error('Web App URL deoa hoy nai');
+    if (!url) throw new Error('Web App URL has not been set');
     const r = await fetch(url, { method: 'POST', redirect: 'follow', body: JSON.stringify(Object.assign({ secret: g(K.sec) || '' }, payload)) });
     if (!r.ok) throw new Error('Server error ' + r.status);
-    let j; try { j = await r.json(); } catch (_) { throw new Error('Script thik moto deploy hoy nai (Who has access = Anyone hobe)'); }
-    if (j.error) throw new Error(j.error === 'auth' ? 'Secret mile nai' : j.error);
+    let j; try { j = await r.json(); } catch (_) { throw new Error('Script was not deployed correctly (Who has access must be Anyone)'); }
+    if (j.error) throw new Error(j.error === 'auth' ? 'Secret does not match' : j.error);
     return j;
   }
   function snapshot() {
@@ -6685,7 +6702,7 @@ ${buildEmbeddedEntryTag(entry)}
   async function pull(reload) {
     const j = await call({ action: 'get' });
     const o = JSON.parse(j.body);
-    if (!o || !o.data) throw new Error('Backup file ta thik nai');
+    if (!o || !o.data) throw new Error('Backup file is invalid');
     restoring = true;
     const old = []; for (let i = 0; i < LS.length; i++) { const k = LS.key(i); if (synced(k)) old.push(k); }
     old.forEach(k => del(k));
@@ -6695,7 +6712,7 @@ ${buildEmbeddedEntryTag(entry)}
   }
 
   function hasLocalData() {
-    // Ei device e asol data ache kina (history ba lot ledger)
+    // Whether this device has real data (history or lot ledger)
     for (const k of ['challan_history', 'challan_lotLedger']) {
       try { const v = JSON.parse(g(k) || 'null'); if (v && (Array.isArray(v) ? v.length : Object.keys(v).length)) return true; } catch (_) {}
     }
@@ -6703,16 +6720,16 @@ ${buildEmbeddedEntryTag(entry)}
   }
   async function sync() {
     if (busy || g(K.on) !== '1') return;
-    busy = true; clearTimeout(timer); status('Syncing…', 'Sync hocche…');
+    busy = true; clearTimeout(timer); status('Syncing…', 'Syncing…');
     try {
       const m = await call({ action: 'meta' }), lastMod = g(K.mod), dirty = g(K.dirty) === '1';
       if (!m.hasData) { await push(); }
       else if (String(m.modified) !== lastMod) {
         let useDrive = true;
         if ((!lastMod || dirty) && hasLocalData()) {
-          useDrive = confirm('Drive e ekta backup ache.\n\nOK = Drive er data niye ei device er data replace korbo\nCancel = ei device er data Drive e upload korbo');
-          if (!useDrive && !confirm('SHABDHAN: Drive er purono data muche giye ei device er data Drive e boshbe. Nishchit?')) {
-            status('Paused', 'Sync hoy nai — Drive er data safe ache. "Sync now" chapun'); return;
+          useDrive = confirm('A backup exists on Drive.\n\nOK = Replace this device\'s data with the Drive data\nCancel = Upload this device\'s data to Drive');
+          if (!useDrive && !confirm('WARNING: The old data on Drive will be erased and replaced with this device\'s data. Are you sure?')) {
+            status('Paused', 'Not synced — your Drive data is safe. Press "Sync now"'); return;
           }
         }
         if (useDrive) { await pull(); return; }
@@ -6730,23 +6747,23 @@ ${buildEmbeddedEntryTag(entry)}
   window.gdConnect = function () {
     let url = $('gdUrl').value.trim().replace(/^https?:\/\//i, 'https://');
     if (!/script\.google\.com/i.test(url) || !/\/exec$/.test(url.split('?')[0])) {
-      return alert('Web App URL ta script.google.com diye shuru hoye /exec diye shesh hote hobe.\n\nApnar deoa: ' + (url || '(khali)') + '\n\n(/dev diye shesh hole Deploy → New deployment theke Web app URL nin)');
+      return alert('The Web App URL must start with script.google.com and end with /exec.\n\nYou entered: ' + (url || '(empty)') + '\n\n(If it ends with /dev, get the Web app URL from Deploy → New deployment)');
     }
     if (url !== g(K.url)) del(K.mod);
     s(K.url, url); s(K.sec, $('gdSecret').value.trim()); s(K.on, '1');
     sync();
   };
-  window.gdSyncNow = function () { if (g(K.on) !== '1') return alert('Age Save & Connect korun'); s(K.dirty, '1'); sync(); };
+  window.gdSyncNow = function () { if (g(K.on) !== '1') return alert('Please Save & Connect first'); s(K.dirty, '1'); sync(); };
   window.gdRestore = async function () {
-    if (g(K.on) !== '1') return alert('Age Save & Connect korun');
-    if (!confirm('Drive er backup niye ekhonkar data replace korbo. Continue?')) return;
-    try { const m = await call({ action: 'meta' }); if (!m.hasData) return alert('Drive e kono backup nai'); await pull(); }
+    if (g(K.on) !== '1') return alert('Please Save & Connect first');
+    if (!confirm('Replace the current data with the Drive backup. Continue?')) return;
+    try { const m = await call({ action: 'meta' }); if (!m.hasData) return alert('No backup found on Drive'); await pull(); }
     catch (e) { status('Error', String(e.message || e)); }
   };
-  window.gdDisconnect = function () { [K.on, K.mod, K.dirty].forEach(del); status('Off', 'Disconnected (Drive e backup file ta thake)'); };
+  window.gdDisconnect = function () { [K.on, K.mod, K.dirty].forEach(del); status('Off', 'Disconnected (the backup file stays on Drive)'); };
 
   // ---- Start ----
-  if (g(K.url) && g(K.on) === '1') { status('Connecting…', 'Drive e connect hocche…'); sync(); }
+  if (g(K.url) && g(K.on) === '1') { status('Connecting…', 'Connecting to Drive…'); sync(); }
 })();
 </script>
 </body>
