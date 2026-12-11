@@ -166,6 +166,7 @@
             <button onclick="exportData()" class="bg-purple-500 text-white px-2.5 py-1.5 rounded text-xs font-medium hover:bg-purple-600 shadow-sm transition">Export</button>
             <button onclick="triggerImport()" class="bg-amber-500 text-white px-2.5 py-1.5 rounded text-xs font-medium hover:bg-amber-600 shadow-sm transition">Import</button>
             <input type="file" id="importFile" class="hidden" accept=".txt,.json,.html,.htm" onchange="importData(event)">
+            <button id="fsBtn" onclick="fsOpen()" class="text-white px-2.5 py-1.5 rounded text-xs font-medium hover:opacity-90 shadow-sm transition" style="background-color:#0d9488">📁 Folder: <span id="fsBtnLabel">Off</span></button>
             <button id="gdBtn" onclick="gdOpenModal()" class="bg-sky-600 text-white px-2.5 py-1.5 rounded text-xs font-medium hover:bg-sky-700 shadow-sm transition">☁ Drive: <span id="gdBtnLabel">Off</span></button>
             <button onclick="downloadDocument()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-bold hover:bg-indigo-700 shadow-sm transition flex items-center gap-1.5">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -795,20 +796,313 @@
     </div>
 
     <script>
-        // Safety net: if the browser blocks localStorage (private mode / blocked cookies), fall back to
-        // in-memory storage so the app still starts instead of crashing on load.
+        // ===== Folder-only storage =====
+        // The browser's localStorage is NOT used for saving. `localStorage` is replaced by an in-memory
+        // store that is loaded from, and written back to, a folder chosen by the user (File System Access API).
+        // If the folder file is deleted/changed outside the app, the app notices and reloads from the folder.
         (function () {
-            try { window.localStorage.getItem('__ls_test__'); return; } catch (e) { /* blocked */ }
-            const mem = {};
-            const shim = {
-                getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
-                setItem: function (k, v) { mem[k] = String(v); },
-                removeItem: function (k) { delete mem[k]; },
-                clear: function () { Object.keys(mem).forEach(function (k) { delete mem[k]; }); },
-                key: function (i) { return Object.keys(mem)[i] || null; },
-                get length() { return Object.keys(mem).length; }
+            'use strict';
+            var FILE = 'challan_data.json';
+            var REAL = null;                                   // the real browser storage: only read once, to move old data
+            try { REAL = window.localStorage; REAL.getItem('__t'); } catch (e) { REAL = null; }
+            var oldKey = function (k) { return !!k && (k.indexOf('challan_') === 0 || k === 'fabricGsmInput' || k.indexOf('gdrive_') === 0); };
+
+            var mem = new Map();
+            var supported = typeof window.showDirectoryPicker === 'function';
+            var dir = null, ready = false, writing = false, again = false, version = 0, timer = null;
+            var started = false, lastMod = 0, lastOk = '', state = 'none', lastErr = '', migKeys = null, pollT = null;
+            var gateEl = null, gateResolve = null;
+
+            // ---------- in-memory localStorage ----------
+            var shim = {
+                getItem: function (k) { k = String(k); return mem.has(k) ? mem.get(k) : null; },
+                setItem: function (k, v) { mem.set(String(k), String(v)); changed(); },
+                removeItem: function (k) { if (mem.delete(String(k))) changed(); },
+                clear: function () { if (mem.size) { mem.clear(); changed(); } },
+                key: function (i) { var a = Array.from(mem.keys()); return i >= 0 && i < a.length ? a[i] : null; }
             };
-            try { Object.defineProperty(window, 'localStorage', { value: shim, configurable: true }); } catch (e) { /* ignore */ }
+            Object.defineProperty(shim, 'length', { get: function () { return mem.size; } });
+            var shimOk = false;
+            try { Object.defineProperty(window, 'localStorage', { value: shim, configurable: true, writable: true }); shimOk = (window.localStorage === shim); } catch (e) { shimOk = false; }
+
+            // ---------- tiny IndexedDB (remembers the chosen folder) ----------
+            function idb() { return new Promise(function (res, rej) { var r = indexedDB.open('challan_fs', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+            function idbGet(k) { return idb().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }); }
+            function idbSet(k, v) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); }; }); }); }
+            function idbDel(k) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = function () { res(); }; t.onerror = function () { rej(t.error); }; }); }); }
+
+            var $ = function (id) { return document.getElementById(id); };
+            var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+            var hhmm = function () { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+            var today = function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+            var errMsg = function (e) { return (e && e.message) || String(e); };
+            function domReady() { return document.readyState === 'loading' ? new Promise(function (r) { document.addEventListener('DOMContentLoaded', r); }) : Promise.resolve(); }
+
+            // ---------- status ----------
+            function ui(s, msg) {
+                state = s; if (msg) lastErr = msg;
+                var colors = { none: '#0d9488', ok: '#0d9488', pending: '#0d9488', reconnect: '#d97706', err: '#dc2626', unsupported: '#6b7280', nosave: '#dc2626' };
+                var labels = { none: 'Off', ok: lastOk ? 'Saved ✓ ' + lastOk : 'On', pending: 'Saving…', reconnect: 'Tap to reconnect', err: 'Error', unsupported: 'Not supported', nosave: 'NOT SAVED' };
+                var texts = {
+                    none: 'No folder chosen.',
+                    ok: 'Connected. Every change is saved to the folder' + (lastOk ? ' (last save ' + lastOk + ')' : '') + '. Nothing is kept in browser storage.',
+                    pending: 'Saving changes to the folder…',
+                    reconnect: 'Folder needs permission again. Tap the 📁 button (or "Choose / change folder") and allow access. Changes are kept in memory until then.',
+                    err: 'Error: ' + lastErr,
+                    unsupported: 'This browser cannot access folders (use Chrome / Edge). Data is NOT saved. Use Export to keep a copy.',
+                    nosave: 'No folder connected: data is only in memory and will be LOST when you refresh or close the page. Choose a folder.'
+                };
+                var b = $('fsBtn'), l = $('fsBtnLabel');
+                if (l) l.textContent = labels[s] || s;
+                if (b) b.style.backgroundColor = colors[s] || '#0d9488';
+                if ($('fsStatus')) $('fsStatus').textContent = 'Status: ' + (texts[s] || s);
+            }
+
+            // ---------- permission ----------
+            async function hasPerm(ask, h) {
+                h = h || dir; if (!h) return false;
+                var o = { mode: 'readwrite' };
+                if ((await h.queryPermission(o)) === 'granted') return true;
+                return !!(ask && (await h.requestPermission(o)) === 'granted');
+            }
+
+            // ---------- folder I/O ----------
+            async function readFolder() {
+                var fh;
+                try { fh = await dir.getFileHandle(FILE); } catch (e) { if (e && e.name === 'NotFoundError') { lastMod = 0; return null; } throw e; }
+                var f = await fh.getFile(); lastMod = f.lastModified;
+                var t = await f.text();
+                if (!t.trim()) return null;
+                var o; try { o = JSON.parse(t); } catch (_) { throw new Error(FILE + ' is damaged (not valid JSON). It was NOT overwritten - fix or delete it, then reload.'); }
+                if (!o || typeof o.data !== 'object' || !o.data) throw new Error(FILE + ' has an unknown format. It was NOT overwritten.');
+                return o;
+            }
+            function fill(o) { mem.clear(); Object.keys(o.data).forEach(function (k) { mem.set(k, String(o.data[k])); }); }
+            function sameData(o) {
+                var kb = Object.keys(o.data || {});
+                if (kb.length !== mem.size) return false;
+                return kb.every(function (k) { return mem.get(k) === String(o.data[k]); });
+            }
+            async function maybeBackup() {
+                try {
+                    var name = 'challan_backup_' + today() + '.json';
+                    try { await dir.getFileHandle(name); return; } catch (_) {}
+                    var src; try { src = await dir.getFileHandle(FILE); } catch (_) { return; }
+                    var txt = await (await src.getFile()).text();
+                    var ok = false; try { ok = Object.keys(JSON.parse(txt).data || {}).length > 0; } catch (_) {}
+                    if (!ok) return;
+                    var bh = await dir.getFileHandle(name, { create: true });
+                    var w = await bh.createWritable(); await w.write(txt); await w.close();
+                    var names = [];
+                    for await (var ent of dir.entries()) if (/^challan_backup_\d{4}-\d{2}-\d{2}\.json$/.test(ent[0])) names.push(ent[0]);
+                    names.sort();
+                    while (names.length > 14) await dir.removeEntry(names.shift());
+                } catch (_) { /* best effort */ }
+            }
+            async function writeNow() {
+                if (!dir || !ready) return;
+                if (writing) { again = true; return; }
+                writing = true; var v = version;
+                try {
+                    if (!(await hasPerm(false))) { ui('reconnect'); return; }
+                    var data = {}; mem.forEach(function (val, k) { data[k] = val; });
+                    var txt = JSON.stringify({ app: 'challan', v: 2, savedAt: new Date().toISOString(), data: data });
+                    await maybeBackup();
+                    var fh = await dir.getFileHandle(FILE, { create: true });
+                    var w = await fh.createWritable(); await w.write(txt); await w.close();
+                    lastMod = (await fh.getFile()).lastModified;
+                    lastOk = hhmm();
+                    if (migKeys && REAL) { migKeys.forEach(function (k) { try { REAL.removeItem(k); } catch (_) {} }); migKeys = null; }
+                    if (v === version) ui('ok'); else again = true;
+                } catch (e) { ui('err', errMsg(e)); }
+                finally { writing = false; if (again) { again = false; schedule(); } }
+            }
+            function schedule() { clearTimeout(timer); timer = setTimeout(function () { timer = null; writeNow(); }, 500); }
+            function changed() {
+                version++;
+                if (!dir || !ready) return;
+                if (state !== 'reconnect') ui('pending');
+                schedule();
+            }
+            function flush() { if (dir && ready && timer) { clearTimeout(timer); timer = null; writeNow(); } }
+            document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); else checkExternal(); });
+            window.addEventListener('pagehide', flush);
+
+            // ---------- detect changes made in the folder (file deleted / edited / replaced) ----------
+            async function checkExternal() {
+                if (!dir || !ready || writing || timer || !lastMod || document.visibilityState !== 'visible') return;
+                try {
+                    if (!(await hasPerm(false))) return;
+                    var fh;
+                    try { fh = await dir.getFileHandle(FILE); }
+                    catch (e) {
+                        if (e && e.name === 'NotFoundError') {
+                            await sleep(1200);
+                            if (writing || timer) return;
+                            try { await dir.getFileHandle(FILE); return; }
+                            catch (e2) { if (e2 && e2.name === 'NotFoundError') { mem.clear(); location.reload(); } }
+                        }
+                        return;
+                    }
+                    var f = await fh.getFile();
+                    if (f.lastModified === lastMod) return;
+                    var o = null; try { o = JSON.parse(await f.text()); } catch (_) { return; }
+                    if (!o || !o.data) return;
+                    if (sameData(o)) { lastMod = f.lastModified; return; }
+                    if (writing || timer) return;
+                    location.reload();                        // boot() will load the new folder content
+                } catch (_) { /* ignore */ }
+            }
+
+            // ---------- connecting ----------
+            async function migrate() {
+                var asked = false; try { asked = await idbGet('migAsked'); } catch (_) {}
+                if (asked || !REAL) return;
+                var keys = []; for (var i = 0; i < REAL.length; i++) { var k = REAL.key(i); if (oldKey(k)) keys.push(k); }
+                try { await idbSet('migAsked', true); } catch (_) {}
+                if (!keys.length) return;
+                if (confirm('Older data was found in this browser\'s storage.\n\nMove it into the folder? (It will be removed from browser storage after it is saved in the folder.)')) {
+                    keys.forEach(function (k) { mem.set(k, REAL.getItem(k)); });
+                    migKeys = keys;
+                }
+            }
+            function afterReady() {
+                ready = true; if (!lastOk) lastOk = hhmm(); ui('ok');
+                hideGate();
+                clearInterval(pollT); pollT = setInterval(checkExternal, 3000);
+                if (gateResolve) { var r = gateResolve; gateResolve = null; r(); }
+            }
+            async function openDir(h, interactive) {
+                dir = h; ready = false;
+                await idbSet('dir', h);
+                var o = await readFolder();
+                if (o) {
+                    if (started) {
+                        var keep = interactive && mem.size && !sameData(o) &&
+                            !confirm('The folder already has saved data (' + (o.savedAt ? new Date(o.savedAt).toLocaleString() : '?') + ').\n\nOK = use the folder data\nCancel = keep the current data and overwrite the folder');
+                        if (!(interactive && mem.size && !sameData(o)) || !keep) { if (!sameData(o)) { location.reload(); return; } }
+                        ready = true; if (keep) await writeNow(); afterReady(); return;
+                    }
+                    fill(o); ready = true; afterReady(); return;
+                }
+                ready = true;
+                if (!mem.size) await migrate();
+                if (mem.size) await writeNow();
+                afterReady();
+            }
+
+            // ---------- start-up gate ----------
+            function hideGate() { if (gateEl) { gateEl.remove(); gateEl = null; } }
+            function mk(tag, css, txt) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (txt) e.textContent = txt; return e; }
+            function btn(txt, bg, fn) { var b = mk('button', 'background:' + bg + ';color:#fff;padding:10px 14px;border-radius:8px;font-weight:700;font-size:14px;margin:4px;', txt); b.onclick = fn; return b; }
+            function showGate(kind, savedHandle) {
+                return new Promise(function (resolve) {
+                    gateResolve = resolve; hideGate();
+                    gateEl = mk('div', 'position:fixed;inset:0;z-index:100000;background:#f1f5f9;display:flex;align-items:center;justify-content:center;padding:16px;');
+                    var card = mk('div', 'background:#fff;border-radius:12px;max-width:440px;width:100%;padding:20px;box-shadow:0 6px 30px rgba(0,0,0,.15);color:#111;font-size:14px;line-height:1.6;');
+                    card.appendChild(mk('div', 'font-size:18px;font-weight:800;margin-bottom:8px;', '📁 Data folder'));
+                    var msg = mk('div', 'margin-bottom:10px;');
+                    card.appendChild(msg);
+                    var row = mk('div', 'text-align:center;');
+                    var cont = btn('Continue without saving', '#6b7280', function () { ui(supported ? 'nosave' : 'unsupported'); hideGate(); var r = gateResolve; gateResolve = null; if (r) r(); });
+                    var pick = function () {
+                        return (async function () {
+                            var h;
+                            try { h = await window.showDirectoryPicker({ id: 'challan-data', mode: 'readwrite' }); }
+                            catch (e) { if (e && e.name === 'AbortError') return; return alert('This folder cannot be used: ' + errMsg(e) + '\n\nCreate a new empty folder (for example Documents/ChallanData) and choose that one.'); }
+                            try { dir = h; if (!(await hasPerm(true, h))) return alert('Permission was not granted.'); await openDir(h, true); }
+                            catch (e) { ui('err', errMsg(e)); alert(errMsg(e)); }
+                        })();
+                    };
+                    if (kind === 'unsupported') {
+                        msg.textContent = 'This browser cannot save to a folder (Chrome / Edge is required). If you continue, your data will exist only until you close or refresh the page.';
+                        row.appendChild(cont);
+                    } else if (kind === 'reconnect') {
+                        msg.textContent = 'Allow the app to use the folder "' + (savedHandle && savedHandle.name || '') + '" again to load and save your data.';
+                        row.appendChild(btn('Allow folder access', '#0d9488', function () {
+                            (async function () {
+                                try { dir = savedHandle; if (!(await hasPerm(true, savedHandle))) return alert('Permission was not granted.'); await openDir(savedHandle, true); }
+                                catch (e) { ui('err', errMsg(e)); alert(errMsg(e)); }
+                            })();
+                        }));
+                        row.appendChild(btn('Choose another folder', '#0284c7', pick));
+                        row.appendChild(cont);
+                    } else {
+                        msg.textContent = 'All data of this app is saved in a folder on your device (not in browser storage). Pick a new empty folder, e.g. Documents/ChallanData.';
+                        row.appendChild(btn('Choose folder', '#0d9488', pick));
+                        row.appendChild(cont);
+                    }
+                    card.appendChild(row); gateEl.appendChild(card); document.body.appendChild(gateEl);
+                });
+            }
+
+            async function boot() {
+                try {
+                    await domReady();
+                    if (!shimOk) { alert('This browser does not allow the app to take over storage. Data cannot be saved to the folder.'); ui('err', 'storage override blocked'); return; }
+                    if (!supported) { ui('unsupported'); await showGate('unsupported'); return; }
+                    var h = null; try { h = await idbGet('dir'); } catch (_) {}
+                    if (h) {
+                        dir = h;
+                        var ok = false; try { ok = await hasPerm(false); } catch (_) {}
+                        if (ok) { try { await openDir(h, false); return; } catch (e) { ui('err', errMsg(e)); alert(errMsg(e)); dir = null; ready = false; await showGate('choose'); return; } }
+                        ui('reconnect'); dir = null; await showGate('reconnect', h); return;
+                    }
+                    ui('none'); await showGate('choose');
+                } catch (e) { ui('err', errMsg(e)); }
+            }
+            window.__fsReady = boot();
+            window.__fsStart = function () { started = true; };
+
+            // ---------- toolbar button + modal ----------
+            function modal() {
+                var m = $('fsModal'); if (m) return m;
+                m = mk('div', 'display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:12px;'); m.id = 'fsModal'; m.className = 'no-print';
+                var c = mk('div', 'background:#fff;border-radius:10px;max-width:460px;width:100%;padding:16px;font-size:13px;max-height:92vh;overflow:auto;color:#111;');
+                var h = mk('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;');
+                h.appendChild(mk('b', 'font-size:15px;', '📁 Data Folder'));
+                var x = mk('button', 'font-size:18px;padding:0 6px;', '✕'); x.onclick = function () { m.style.display = 'none'; }; h.appendChild(x);
+                var st = mk('div', 'background:#f1f5f9;border-radius:6px;padding:8px;margin-bottom:8px;word-break:break-word;'); st.id = 'fsStatus';
+                var br = mk('div', 'display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;');
+                var B = function (t, bg, fn) { var b = mk('button', 'background:' + bg + ';color:#fff;padding:6px 10px;border-radius:6px;font-weight:600;', t); b.onclick = fn; br.appendChild(b); };
+                B('Choose / change folder', '#0d9488', function () { m.style.display = 'none'; window.fsPick(); });
+                B('Save now', '#16a34a', function () { window.fsSaveNow(); });
+                B('Reload from folder', '#d97706', function () { window.fsLoadNow(); });
+                B('Disconnect', '#dc2626', function () { window.fsDisconnect(); });
+                var info = mk('div', 'line-height:1.6;color:#334155;');
+                info.innerHTML = '• Data file: <b>challan_data.json</b> inside your folder<br>• Nothing is stored in browser storage. Clearing browser/app data does not delete your data.<br>• If you delete or replace <b>challan_data.json</b> in the folder, the app reloads and shows that state.<br>• Daily safety copy: <b>challan_backup_YYYY-MM-DD.json</b> (last 14 days).<br>• Pick a <b>new empty folder</b> (Chrome blocks Downloads / root of internal storage).<br>• After the browser is closed, Chrome may ask permission again - tap <b>📁 Folder</b> and allow.';
+                c.appendChild(h); c.appendChild(st); c.appendChild(br); c.appendChild(info); m.appendChild(c); document.body.appendChild(m);
+                return m;
+            }
+            window.fsOpen = async function () {
+                if (supported && dir && state === 'reconnect') {
+                    try { if (await hasPerm(true)) { ready = true; await writeNow(); return; } } catch (e) { ui('err', errMsg(e)); }
+                }
+                ui(state); modal().style.display = 'flex';
+            };
+            window.fsPick = async function () {
+                if (!supported) { ui('unsupported'); modal().style.display = 'flex'; return; }
+                var h;
+                try { h = await window.showDirectoryPicker({ id: 'challan-data', mode: 'readwrite' }); }
+                catch (e) { if (e && e.name === 'AbortError') return; return alert('This folder cannot be used: ' + errMsg(e) + '\n\nCreate a new empty folder (for example Documents/ChallanData) and choose that one.'); }
+                try { if (!(await hasPerm(true, h))) return alert('Permission was not granted.'); await openDir(h, true); }
+                catch (e) { ui('err', errMsg(e)); alert(errMsg(e)); }
+            };
+            window.fsSaveNow = async function () {
+                if (!dir) return alert('Choose a folder first');
+                try { if (!(await hasPerm(true))) return ui('reconnect'); ready = true; } catch (e) { return ui('err', errMsg(e)); }
+                clearTimeout(timer); timer = null; await writeNow();
+            };
+            window.fsLoadNow = async function () {
+                if (!dir) return alert('Choose a folder first');
+                try { if (!(await hasPerm(true))) return ui('reconnect'); } catch (e) { return ui('err', errMsg(e)); }
+                if (confirm('Discard what is in the app right now and reload everything from the folder?')) { clearTimeout(timer); timer = null; location.reload(); }
+            };
+            window.fsDisconnect = async function () {
+                if (!confirm('Disconnect the folder? The data in the folder stays there, but the app will stop saving and the data will be lost when you refresh.')) return;
+                try { await idbDel('dir'); } catch (_) {}
+                dir = null; ready = false; clearInterval(pollT); lastOk = ''; ui('nosave');
+            };
         })();
 </script>
     <script>
@@ -6620,6 +6914,17 @@ ${buildEmbeddedEntryTag(entry)}
 
     </script>
 
+<script>
+(function () {
+  var orig = window.onload;
+  window.onload = async function (ev) {
+    try { await window.__fsReady; } catch (_) {}
+    if (window.__fsStart) window.__fsStart();
+    if (typeof orig === 'function') return orig.call(window, ev);
+  };
+})();
+</script>
+
 <!-- ===== Google Drive Sync via Apps Script (no login needed; the URL is entered in this modal, no key is stored in the code) ===== -->
 <div id="gdModal" class="no-print" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:12px">
   <div style="background:#fff;border-radius:10px;max-width:460px;width:100%;padding:16px;font-size:13px;max-height:92vh;overflow:auto;color:#111">
@@ -6664,10 +6969,10 @@ ${buildEmbeddedEntryTag(entry)}
   }
 
   // Auto-save hook: push to Drive whenever a synced key changes
-  const _set = Storage.prototype.setItem, _rem = Storage.prototype.removeItem;
-  function touched(self, k) { if (self === LS && !restoring && synced(k)) markDirty(); }
-  Storage.prototype.setItem = function (k, v) { _set.call(this, k, v); touched(this, k); };
-  Storage.prototype.removeItem = function (k) { _rem.call(this, k); touched(this, k); };
+  const _set = LS.setItem.bind(LS), _rem = LS.removeItem.bind(LS);
+  function touched(k) { if (!restoring && synced(k)) markDirty(); }
+  LS.setItem = function (k, v) { _set(k, v); touched(k); };
+  LS.removeItem = function (k) { _rem(k); touched(k); };
   function markDirty() {
     s(K.dirty, '1');
     if (g(K.on) !== '1') return;
