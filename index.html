@@ -6761,12 +6761,19 @@ ${buildEmbeddedEntryTag(entry)}
         function zoomOut()   { setZoom(pageZoom - ZOOM_STEP); keepZoomPanelOpen(); }
         function zoomReset() { setZoom(100); keepZoomPanelOpen(); }
         (function initZoom() {
-            try {
-                const saved = parseInt(localStorage.getItem(ZOOM_KEY), 10);
-                if (isFinite(saved)) pageZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, saved));
-            } catch (_) {}
-            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyZoom);
-            else applyZoom();
+            async function loadAndApply() {
+                // Wait for the folder/storage data to actually be loaded before reading
+                // the saved zoom - otherwise this runs too early (storage still empty)
+                // and always falls back to 100%, discarding the real saved value.
+                try { if (window.__fsReady) await window.__fsReady; } catch (_) {}
+                try {
+                    const saved = parseInt(localStorage.getItem(ZOOM_KEY), 10);
+                    if (isFinite(saved)) pageZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, saved));
+                } catch (_) {}
+                applyZoom();
+            }
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadAndApply);
+            else loadAndApply();
         })();
 
         function reliableDownloadBlob(blob, filename) {
