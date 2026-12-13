@@ -252,6 +252,7 @@
                     <button type="button" onclick="openLotMoveModal('ISSUE')" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-2 py-0.5 rounded text-[11px] transition">📤 Issue</button>
                     <button type="button" onclick="openLotMoveModal('RETURN')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-2 py-0.5 rounded text-[11px] transition">↩ Return</button>
                     <button type="button" onclick="openLotMoveModal('SHORT')" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2 py-0.5 rounded text-[11px] transition" title="Mark as Short">✂ Short</button>
+                    <button type="button" onclick="openLotMoveModal('CUT')" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-2 py-0.5 rounded text-[11px] transition" title="Record cutting manually, without a Challan entry">🧵 Manual Cut</button>
                     <button type="button" onclick="openLotXferModal()" class="bg-purple-500 hover:bg-purple-600 text-white font-bold px-2 py-0.5 rounded text-[11px] transition">🔀 New / Merge</button>
                 </div>
 
@@ -763,6 +764,7 @@
                     <button type="button" onclick="openLotMoveModal('ISSUE')" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition">📤 Issue</button>
                     <button type="button" onclick="openLotMoveModal('RETURN')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition">↩ Return</button>
                     <button type="button" onclick="openLotMoveModal('SHORT')" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition" title="Mark as Short">✂ Short</button>
+                    <button type="button" onclick="openLotMoveModal('CUT')" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition" title="Record cutting manually, without a Challan entry">🧵 Manual Cut</button>
                     <button type="button" onclick="openLotXferModal()" class="bg-purple-500 hover:bg-purple-600 text-white font-bold px-2.5 py-1 rounded text-[11px] transition">🔀 New Lot / Merge</button>
                     <label class="flex items-center gap-1 text-[11px] font-semibold text-gray-600 ml-auto cursor-pointer"><input type="checkbox" id="lotHideClosed" checked onchange="renderLotDetailsTable()"> Hide Closed lots</label>
                 </div>
@@ -1685,7 +1687,7 @@
         function normLedgerEntry(e) {
             if (!e || typeof e !== 'object' || Array.isArray(e)) return null;
             const type = String(e.type || '').toUpperCase();
-            if (!['ISSUE', 'RETURN', 'OUT', 'IN', 'EXCESS', 'SHORT'].includes(type)) return null;
+            if (!['ISSUE', 'RETURN', 'OUT', 'IN', 'EXCESS', 'SHORT', 'CUT'].includes(type)) return null;
             const lot = String(e.lot || '').trim().toUpperCase();
             const kg = r3(e.kg);
             if (!lot || !(kg > 0)) return null;
@@ -1753,7 +1755,8 @@
             });
             return u;
         }
-        function getCutterLotBal(no, cutter) { return r3(lotLedgerSum(no, 'ISSUE', cutter) - lotLedgerSum(no, 'RETURN', cutter) - getLotUsedByCutter(no, cutter) + lotLedgerSum(no, 'EXCESS', cutter) - lotLedgerSum(no, 'SHORT', cutter)); }
+        function getCutterLotManualCut(no, cutter) { return r3(lotLedgerSum(no, 'CUT', cutter)); }
+        function getCutterLotBal(no, cutter) { return r3(lotLedgerSum(no, 'ISSUE', cutter) - lotLedgerSum(no, 'RETURN', cutter) - getLotUsedByCutter(no, cutter) - getCutterLotManualCut(no, cutter) + lotLedgerSum(no, 'EXCESS', cutter) - lotLedgerSum(no, 'SHORT', cutter)); }
         // Excess = already recorded EXCESS entries + any minus balance still open (cut more than issued, not yet settled by a new issue).
         function getCutterLotExcess(no, cutter) { const b = getCutterLotBal(no, cutter); return r3(lotLedgerSum(no, 'EXCESS', cutter) + (b < -0.0005 ? -b : 0)); }
         function getCutterLotShort(no, cutter) { return r3(lotLedgerSum(no, 'SHORT', cutter)); }
@@ -1781,7 +1784,7 @@
         }
         function getLotCutterKeys(no) {
             const set = new Set();
-            lotLedger.forEach(e => { if (e.lot === no && (e.type === 'ISSUE' || e.type === 'RETURN' || e.type === 'EXCESS' || e.type === 'SHORT')) set.add(e.cutter); });
+            lotLedger.forEach(e => { if (e.lot === no && (e.type === 'ISSUE' || e.type === 'RETURN' || e.type === 'EXCESS' || e.type === 'SHORT' || e.type === 'CUT')) set.add(e.cutter); });
             if (Array.isArray(historyData)) historyData.forEach(h => { if (h && String(h.lotNo || '').trim().toUpperCase() === no) set.add(String(h.cutter || '').trim().toUpperCase()); });
             return Array.from(set).sort();
         }
@@ -1831,11 +1834,12 @@
             const w = getCurrentLotAmt(totalWeightText);
             const avail = getSubmitAvail(lot, cut);
             if (w > avail + 0.0005) {
-                // Excess up to EXCESS_LIMIT_PCT % of the issued weight is normal (no prompt). Above that: ask first.
-                const ex = r3(w - avail), basis = getCutterIssueBasis(lot, cut);
-                const lim = r3(basis * EXCESS_LIMIT_PCT / 100);
+                // Excess up to EXCESS_LIMIT_PCT % of THIS CUTTING WEIGHT is normal (no prompt) — the % is
+                // not taken against the issued weight. Above that: ask first.
+                const ex = r3(w - avail);
+                const lim = r3(w * EXCESS_LIMIT_PCT / 100);
                 if (ex <= lim + 0.0005) return true;
-                return confirm(`⚠️ Warning: Excess is above the ${EXCESS_LIMIT_PCT}% limit!\n\nCutter: ${cut}\nLot: ${lot}\nIssued weight: ${fk(basis)} kg\nBalance with cutter: ${fk(avail)} kg\nThis challan weight: ${fk(w)} kg\nExcess: ${fk(ex)} kg${basis > 0 ? ' (' + (ex / basis * 100).toFixed(2) + '%)' : ''}\nMaximum allowed (${EXCESS_LIMIT_PCT}%): ${fk(lim)} kg\n\nSubmit anyway?`);
+                return confirm(`⚠️ Warning: Excess is above the ${EXCESS_LIMIT_PCT}% limit!\n\nCutter: ${cut}\nLot: ${lot}\nBalance with cutter: ${fk(avail)} kg\nThis challan weight: ${fk(w)} kg\nExcess: ${fk(ex)} kg (${(ex / w * 100).toFixed(2)}% of this challan weight)\nMaximum allowed (${EXCESS_LIMIT_PCT}% of ${fk(w)} kg): ${fk(lim)} kg\n\nSubmit anyway?`);
             }
             return true;
         }
@@ -1878,7 +1882,7 @@
         function lotSnap() {
             const S = {};
             Object.keys(lotData).forEach(no => { S[no] = { tot: lotData[no].weight, iss: 0, ret: 0, used: 0, cnt: 0, sht: 0, xs: 0, cut: {} }; });
-            const cc = (o, k) => o.cut[k] || (o.cut[k] = { iss: 0, ret: 0, used: 0, exc: 0, sht: 0 });
+            const cc = (o, k) => o.cut[k] || (o.cut[k] = { iss: 0, ret: 0, used: 0, mcut: 0, exc: 0, sht: 0 });
             lotLedger.forEach(e => {
                 const o = S[e.lot]; if (!o) return;
                 if (e.type === 'IN') o.tot += e.kg;
@@ -1887,6 +1891,7 @@
                 else if (e.type === 'RETURN') { o.ret += e.kg; cc(o, e.cutter).ret += e.kg; }
                 else if (e.type === 'EXCESS') { cc(o, e.cutter).exc += e.kg; }
                 else if (e.type === 'SHORT') { o.sht += e.kg; cc(o, e.cutter).sht += e.kg; }
+                else if (e.type === 'CUT') { cc(o, e.cutter).mcut += e.kg; }
             });
             if (Array.isArray(historyData)) historyData.forEach(h => {
                 if (!h) return;
@@ -1899,7 +1904,7 @@
                 o.tot = r3(o.tot); o.gb = r3(o.tot - o.iss + o.ret);
                 let cb = 0, allZero = true, xs = 0;
                 Object.keys(o.cut).forEach(k => {
-                    const x = o.cut[k]; x.bal = r3(x.iss - x.ret - x.used + x.exc - x.sht); cb += x.bal; if (Math.abs(x.bal) > 0.0005) allZero = false;
+                    const x = o.cut[k]; x.bal = r3(x.iss - x.ret - x.used - x.mcut + x.exc - x.sht); cb += x.bal; if (Math.abs(x.bal) > 0.0005) allZero = false;
                     x.xs = r3(x.exc + (x.bal < -0.0005 ? -x.bal : 0)); xs += x.xs;
                 });
                 o.cb = r3(cb); o.xs = r3(xs); o.sht = r3(o.sht);
@@ -1931,7 +1936,8 @@
             const chips = list.map(x => `<span class="shrink-0 inline-flex items-stretch border ${x.lot === cur ? 'border-blue-500' : 'border-gray-300'} rounded overflow-hidden text-[11px] font-bold">
                 <button type="button" data-lot="${escHtml(x.lot)}" onclick="pickLotFromChip(this.dataset.lot)" class="px-1.5 py-0.5 ${x.lot === cur ? 'bg-blue-100 text-blue-800' : 'bg-white text-gray-800'}" title="Select this lot">${escHtml(x.lot)}: ${fk(x.bal)}</button>
                 <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(cut)}" onclick="openLotMoveModal('RETURN', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-orange-100 text-orange-700" title="Return">↩</button>
-                <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(cut)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-rose-100 text-rose-700" title="Mark as Short">✂ Short</button></span>`).join('');
+                <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(cut)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-rose-100 text-rose-700" title="Mark as Short">✂ Short</button>
+                <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(cut)}" onclick="openLotMoveModal('CUT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-indigo-100 text-indigo-700" title="Record cutting manually, without a Challan entry">🧵 Cut</button></span>`).join('');
             const html = `<div class="flex items-center gap-1.5"><div class="shrink-0 leading-tight text-center"><div class="text-[10px] font-bold text-gray-500 truncate max-w-[72px]">👷 ${escHtml(cut)}</div><div class="text-[12px] font-extrabold text-blue-700">${fk(total)}</div></div>` +
                 (list.length ? `<div class="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 min-w-0 flex-1">${chips}</div>` : '<div class="text-[11px] text-gray-400 italic">No lot balance remaining</div>') + '</div>';
             if (html !== cutterPendingSig) { el.innerHTML = html; cutterPendingSig = html; }
@@ -1948,7 +1954,8 @@
                 return `<div class="mb-1.5"><div class="font-bold text-[11px] text-gray-800">👷 ${escHtml(cutterLabel(c))} <span class="text-blue-700">— ${fk(tot)} kg</span></div><div class="flex flex-wrap gap-1 mt-0.5">${R[c].map(x => `<span class="inline-flex items-stretch border border-gray-300 rounded overflow-hidden text-[11px] font-bold">
                     <button type="button" data-lot="${escHtml(x.lot)}" onclick="viewLotSummary(this.dataset.lot)" class="px-1.5 py-0.5 bg-white hover:bg-blue-50">${escHtml(x.lot)}: ${fk(x.bal)}</button>
                     <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('RETURN', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-orange-100 hover:bg-orange-200 text-orange-700">↩ Return</button>
-                    <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700" title="Mark as Short">✂ Short</button></span>`).join('')}</div></div>`;
+                    <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700" title="Mark as Short">✂ Short</button>
+                    <button type="button" data-lot="${escHtml(x.lot)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('CUT', this.dataset.lot, this.dataset.cut)" class="px-1.5 bg-indigo-100 hover:bg-indigo-200 text-indigo-700" title="Record cutting manually, without a Challan entry">🧵 Manual Cut</button></span>`).join('')}</div></div>`;
             }).join('') : '<div class="text-[11px] text-gray-400 italic">No stock remaining with any cutter.</div>';
             el.innerHTML = `<details ${lotCutterPendingOpen ? 'open' : ''} ontoggle="lotCutterPendingOpen=this.open" class="border border-blue-200 bg-blue-50/40 rounded-lg px-3 py-2"><summary class="font-bold text-xs text-blue-800 cursor-pointer">👷 Cutter-wise Pending Stock</summary><div class="mt-1.5">${body}</div></details>`;
         }
@@ -2059,8 +2066,8 @@
         function openLotMoveModal(mode, lot, cutter) {
             const keys = Object.keys(lotData).sort();
             if (!keys.length) { alert('Please add a lot first (use the + button next to LOT).'); return; }
-            lotMoveMode = (mode === 'RETURN' || mode === 'SHORT') ? mode : 'ISSUE';
-            document.getElementById('lmTitle').innerText = lotMoveMode === 'ISSUE' ? '📤 Godown → Issue to Cutter' : (lotMoveMode === 'SHORT' ? '✂ Mark as Short (leftover balance with cutter)' : '↩ Return Challan (Cutter → Godown)');
+            lotMoveMode = ['RETURN', 'SHORT', 'CUT'].includes(mode) ? mode : 'ISSUE';
+            document.getElementById('lmTitle').innerText = lotMoveMode === 'ISSUE' ? '📤 Godown → Issue to Cutter' : (lotMoveMode === 'SHORT' ? '✂ Mark as Short (leftover balance with cutter)' : (lotMoveMode === 'CUT' ? '🧵 Manual Cutting Issue (deduct without a Challan entry)' : '↩ Return Challan (Cutter → Godown)'));
             const want = String(lot || getLot() || '').toUpperCase();
             const el = document.getElementById('lmLot');
             el.innerHTML = '<option value="">-- SELECT LOT --</option>' + keys.map(k => `<option value="${escHtml(k)}">${escHtml(k)}${lotIsClosed(k) ? ' ✓' : ''}</option>`).join('');
@@ -2114,9 +2121,13 @@
                 const sh = cut ? getCutterLotShort(lot, cut) : 0;
                 info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'}${cut && sh > 0 ? ` | Short so far: ${fk(sh)}` : ''}` +
                     (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-rose-700'}">Cutter after Short saved: ${fk(cb - kg)}${bad ? ' — exceeds cutter balance!' : ''}</span>` : '');
+            } else if (lotMoveMode === 'CUT') {
+                info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'}` +
+                    (kg > 0 && cut ? `<br><span class="${bad ? 'text-amber-600' : 'text-indigo-700'}">Cutter after this cutting saved: ${fk(cb - kg)}${bad ? ' — Excess (more than the current balance; you can confirm and save)' : ''}</span>` : '') +
+                    `<br><span class="text-[10px] text-gray-500">This only reduces ${cut ? escHtml(cut) : 'the cutter'}'s balance for this lot — no Challan entry is created, and the Godown balance does not change.</span>`;
             } else {
                 info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'} | Godown balance: ${fk(gb)}` +
-                    (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-green-700'}">Cutter after return: ${fk(cb - kg)} | Godown: ${fk(gb + kg)}${bad ? ' — exceeds cutter balance!' : ''}</span>` : '');
+                    (kg > 0 && cut ? `<br><span class="${bad ? 'text-amber-600' : 'text-green-700'}">Cutter after return: ${fk(cb - kg)} | Godown: ${fk(gb + kg)}${bad ? ' — Excess (more than the current balance; you can confirm and save)' : ''}</span>` : '');
             }
         }
         function fillLotMoveAll() {
@@ -2131,16 +2142,34 @@
             if (!cut) { alert('Please select a cutter.'); return; }
             if (!(kg > 0)) { alert('Enter the weight (KG) — it must be greater than 0.'); return; }
             const avail = lmAvail();
+            // Manual Cut and Return are both allowed to go over the cutter's current balance — that overage
+            // is Excess (same as a Challan entry that over-cuts), with a confirmation once it crosses the
+            // normal excess limit. Issue (limited by actual Godown stock) and Short stay hard-blocked.
+            const allowsExcess = lotMoveMode === 'CUT' || lotMoveMode === 'RETURN';
             if (kg > avail + 0.0005) {
-                alert(lotMoveMode === 'ISSUE'
-                    ? `⚠️ Godown balance of lot ${lot} is only ${fk(avail)} kg — cannot issue ${fk(kg)} kg.`
-                    : (lotMoveMode === 'SHORT'
-                        ? `⚠️ ${cut} holds only ${fk(avail)} kg of lot ${lot} — cannot mark ${fk(kg)} kg as Short.`
-                        : `⚠️ ${cut} holds only ${fk(avail)} kg of lot ${lot} — cannot return ${fk(kg)} kg.`));
-                return;
+                if (allowsExcess) {
+                    // Excess up to EXCESS_LIMIT_PCT % of THIS entry's own weight is normal (no prompt) —
+                    // the % is not taken against the total issued weight.
+                    const ex = r3(kg - avail), lim = r3(kg * EXCESS_LIMIT_PCT / 100);
+                    if (ex > lim + 0.0005) {
+                        const verb = lotMoveMode === 'CUT' ? 'cutting weight' : 'return weight';
+                        const ok = confirm(`⚠️ Warning: Excess is above the ${EXCESS_LIMIT_PCT}% limit!\n\nCutter: ${cut}\nLot: ${lot}\nBalance with cutter: ${fk(avail)} kg\nThis ${verb}: ${fk(kg)} kg\nExcess: ${fk(ex)} kg (${(ex / kg * 100).toFixed(2)}% of this ${verb})\nMaximum allowed (${EXCESS_LIMIT_PCT}% of ${fk(kg)} kg): ${fk(lim)} kg\n\nSave anyway?`);
+                        if (!ok) return;
+                    }
+                } else {
+                    alert(lotMoveMode === 'ISSUE'
+                        ? `⚠️ Godown balance of lot ${lot} is only ${fk(avail)} kg — cannot issue ${fk(kg)} kg.`
+                        : `⚠️ ${cut} holds only ${fk(avail)} kg of lot ${lot} — cannot mark ${fk(kg)} kg as Short.`);
+                    return;
+                }
             }
             if (lotMoveMode === 'ISSUE') settleCutterExcess(lot, cut);
             lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: lotMoveMode, lot, cutter: cut, kg, tid: '', ref: '', note: '' });
+            // A Manual Cut or Return that went over balance leaves it negative — settle that into a proper
+            // EXCESS entry right away, so the Balance shows 0 immediately (Excess carries the extra, as
+            // expected), instead of only settling at the next Issue.
+            let excessNow = 0;
+            if (allowsExcess) { excessNow = r3(Math.max(0, -getCutterLotBal(lot, cut))); settleCutterExcess(lot, cut); }
             saveLots();
             const cur = getLot();
             renderLotSelect(cur);
@@ -2150,7 +2179,8 @@
                 if (lotMoveMode === 'SHORT') lmAutoFillShort();
                 updateLotMoveInfo();
                 const info = document.getElementById('lmInfo');
-                if (info) info.innerHTML = `<span class="text-green-700">✔ ${fk(kg)} kg ${lotMoveMode === 'ISSUE' ? 'issued' : (lotMoveMode === 'SHORT' ? 'marked as Short' : 'returned')} and saved</span><br>` + info.innerHTML;
+                const savedMsg = lotMoveMode === 'ISSUE' ? 'issued' : (lotMoveMode === 'SHORT' ? 'marked as Short' : (lotMoveMode === 'CUT' ? 'recorded as manual cutting' : 'returned'));
+                if (info) info.innerHTML = `<span class="text-green-700">✔ ${fk(kg)} kg ${savedMsg} and saved</span>${excessNow > 0.0005 ? `<br><span class="text-amber-600">➕ ${fk(excessNow)} kg recorded as Excess — balance is now 0</span>` : ''}<br>` + info.innerHTML;
                 document.getElementById('lmKg').focus();
             } else {
                 closeLotMoveModal();
@@ -2368,9 +2398,9 @@
                     if (w > 0) {
                         const avail = getSubmitAvail(no, cut);
                         if (w > avail + 0.0005) {
-                            const ex = r3(w - avail), basis = getCutterIssueBasis(no, cut);
-                            const okEx = ex <= r3(basis * EXCESS_LIMIT_PCT / 100) + 0.0005;
-                            l2 += ` | <span class="${okEx ? 'text-amber-600' : 'text-red-600'}">This challan ${fk(w)} → Excess +${fk(ex)}${basis > 0 ? ' (' + (ex / basis * 100).toFixed(2) + '%)' : ''}${okEx ? '' : ' ⚠️'}</span>`;
+                            const ex = r3(w - avail);
+                            const okEx = ex <= r3(w * EXCESS_LIMIT_PCT / 100) + 0.0005;
+                            l2 += ` | <span class="${okEx ? 'text-amber-600' : 'text-red-600'}">This challan ${fk(w)} → Excess +${fk(ex)} (${(ex / w * 100).toFixed(2)}%)${okEx ? '' : ' ⚠️'}</span>`;
                         } else {
                             l2 += ` | <span class="text-green-700">This challan ${fk(w)} → ${fk(avail - w)}</span>`;
                         }
@@ -2551,20 +2581,21 @@
             const td = 'px-2 py-1 border border-gray-300 text-center';
             const cuts = getLotCutterKeys(no);
             const cutRows = cuts.map(c => {
-                const i = lotLedgerSum(no, 'ISSUE', c), r = lotLedgerSum(no, 'RETURN', c), u = getLotUsedByCutter(no, c), b = getCutterLotBal(no, c), x = getCutterLotExcess(no, c), sh = getCutterLotShort(no, c);
+                const i = lotLedgerSum(no, 'ISSUE', c), r = lotLedgerSum(no, 'RETURN', c), u = getLotUsedByCutter(no, c), mc = getCutterLotManualCut(no, c), b = getCutterLotBal(no, c), x = getCutterLotExcess(no, c), sh = getCutterLotShort(no, c);
                 return `<tr class="border-b border-gray-200">
                     <td class="${td} font-bold">${escHtml(cutterLabel(c))}</td><td class="${td}">${fk(i)}</td><td class="${td}">${fk(r)}</td><td class="${td}">${fk(u)}</td>
+                    <td class="${td} ${mc > 0.0005 ? 'font-bold text-indigo-600' : 'text-gray-400'}">${fk(mc)}</td>
                     <td class="${td} ${x > 0.0005 ? 'font-bold text-amber-600' : 'text-gray-400'}">${x > 0.0005 ? '+' + fk(x) : fk(0)}</td>
                     <td class="${td} ${sh > 0.0005 ? 'font-bold text-rose-600' : 'text-gray-400'}">${fk(sh)}</td>
                     <td class="${td} font-bold ${b < -0.0005 ? 'text-red-600' : 'text-blue-700'}">${fk(b)}</td>
-                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('ISSUE', this.dataset.lot, this.dataset.cut)" class="text-sky-600 font-bold">Issue</button> · <button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('RETURN', this.dataset.lot, this.dataset.cut)" class="text-orange-600 font-bold">Return</button> · <button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="text-rose-600 font-bold">Short</button></td>
+                    <td class="${td}"><button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('ISSUE', this.dataset.lot, this.dataset.cut)" class="text-sky-600 font-bold">Issue</button> · <button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('RETURN', this.dataset.lot, this.dataset.cut)" class="text-orange-600 font-bold">Return</button> · <button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('SHORT', this.dataset.lot, this.dataset.cut)" class="text-rose-600 font-bold">Short</button> · <button type="button" data-lot="${escHtml(no)}" data-cut="${escHtml(c)}" onclick="openLotMoveModal('CUT', this.dataset.lot, this.dataset.cut)" class="text-indigo-600 font-bold">Manual Cut</button></td>
                 </tr>`;
             }).join('');
-            const typeLabel = { ISSUE: '📤 Issue → Cutter', RETURN: '↩ Return ← Cutter', EXCESS: '➕ Excess (Cutter)', SHORT: '✂ Short (Cutter)', OUT: '🔀 Transfer Out', IN: '🔀 Transfer In' };
+            const typeLabel = { ISSUE: '📤 Issue → Cutter', RETURN: '↩ Return ← Cutter', EXCESS: '➕ Excess (Cutter)', SHORT: '✂ Short (Cutter)', CUT: '🧵 Manual Cutting (no Challan)', OUT: '🔀 Transfer Out', IN: '🔀 Transfer In' };
             const moves = lotLedger.filter(e => e.lot === no).slice().reverse().map(e => `<tr class="border-b border-gray-200">
                     <td class="${td}">${escHtml(e.ts)}</td>
                     <td class="${td}">${typeLabel[e.type] || e.type}</td>
-                    <td class="${td}">${escHtml(['ISSUE', 'RETURN', 'EXCESS', 'SHORT'].includes(e.type) ? cutterLabel(e.cutter) : (e.type === 'OUT' ? '→ ' : '← ') + (e.ref || ''))}${e.note ? `<span class="block text-[9px] text-gray-400">${escHtml(e.note)}</span>` : ''}</td>
+                    <td class="${td}">${escHtml(['ISSUE', 'RETURN', 'EXCESS', 'SHORT', 'CUT'].includes(e.type) ? cutterLabel(e.cutter) : (e.type === 'OUT' ? '→ ' : '← ') + (e.ref || ''))}${e.note ? `<span class="block text-[9px] text-gray-400">${escHtml(e.note)}</span>` : ''}</td>
                     <td class="${td} font-bold">${fk(e.kg)}</td>
                     <td class="${td}"><button type="button" data-id="${escHtml(e.id)}" onclick="deleteLotLedgerEntry(this.dataset.id)" class="text-red-500 font-bold" title="${e.tid ? 'Undo transfer' : 'Delete'}">✕</button></td>
                 </tr>`).join('');
@@ -2572,6 +2603,7 @@
                     <button type="button" data-lot="${escHtml(no)}" onclick="openLotMoveModal('ISSUE', this.dataset.lot)" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-2 py-1 rounded text-[11px]">📤 Issue</button>
                     <button type="button" data-lot="${escHtml(no)}" onclick="openLotMoveModal('RETURN', this.dataset.lot)" class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-2 py-1 rounded text-[11px]">↩ Return</button>
                     <button type="button" data-lot="${escHtml(no)}" onclick="openLotMoveModal('SHORT', this.dataset.lot)" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-2 py-1 rounded text-[11px]" title="Mark as Short">✂ Short</button>
+                    <button type="button" data-lot="${escHtml(no)}" onclick="openLotMoveModal('CUT', this.dataset.lot)" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold px-2 py-1 rounded text-[11px]" title="Record cutting manually, without a Challan entry">🧵 Manual Cut</button>
                     <button type="button" data-lot="${escHtml(no)}" onclick="openLotXferModal(this.dataset.lot)" class="bg-purple-500 hover:bg-purple-600 text-white font-bold px-2 py-1 rounded text-[11px]">🔀 New Lot / Merge</button>
                 </div>
                 ${lotData[no] && lotData[no].origin && Array.isArray(lotData[no].origin.from) ? `<div class="text-[11px] text-purple-700 font-semibold">Created from: ${lotData[no].origin.from.map(f => escHtml(f.lot) + ' (' + fk(f.kg) + ')').join(' + ')}</div>` : ''}
@@ -2587,7 +2619,7 @@
                 </div>
                 <div class="font-bold text-xs text-gray-700">Cutter-wise Balance</div>
                 ${cuts.length ? `<div class="overflow-x-auto border border-gray-200 rounded bg-white"><table class="w-full border-collapse text-[11px]"><thead class="bg-gray-100 font-bold text-gray-700"><tr>
-                    <th class="${td}">Cutter</th><th class="${td}">Issued</th><th class="${td}">Returned</th><th class="${td}">Used</th><th class="${td}">Excess</th><th class="${td}">Short</th><th class="${td}">Balance</th><th class="${td}">Action</th>
+                    <th class="${td}">Cutter</th><th class="${td}">Issued</th><th class="${td}">Returned</th><th class="${td}">Used</th><th class="${td}">Manual Cut</th><th class="${td}">Excess</th><th class="${td}">Short</th><th class="${td}">Balance</th><th class="${td}">Action</th>
                 </tr></thead><tbody>${cutRows}</tbody></table></div>` : '<div class="text-center text-xs text-gray-400 py-2 italic">Nothing issued to any cutter yet.</div>'}
                 <div class="font-bold text-xs text-gray-700">Movements (${lotLedger.filter(e => e.lot === no).length})</div>
                 ${moves ? `<div class="overflow-x-auto border border-gray-200 rounded bg-white max-h-48 overflow-y-auto"><table class="w-full border-collapse text-[11px]"><thead class="bg-gray-100 font-bold text-gray-700"><tr>
