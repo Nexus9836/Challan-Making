@@ -713,6 +713,8 @@
                 <input type="number" id="lmKg" step="0.001" min="0" inputmode="decimal" placeholder="0.000" oninput="updateLotMoveInfo()" onblur="if(this.value!=='') this.value=parseFloat(this.value).toFixed(3); updateLotMoveInfo();" onkeydown="if(event.key==='Enter'){event.preventDefault();saveLotMove(false);}" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white flex-1 min-w-0 text-xs font-semibold text-gray-800">
                 <button type="button" onclick="fillLotMoveAll()" class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold px-2.5 rounded text-[11px] transition">ALL</button>
             </div>
+            <label class="block text-[11px] font-bold text-gray-600 mb-0.5 mt-2">CHALLAN NO / REFERENCE <span class="font-normal text-gray-400">(optional — can add later too)</span></label>
+            <input type="text" id="lmRef" placeholder="e.g. CH-1042" onkeydown="if(event.key==='Enter'){event.preventDefault();saveLotMove(false);}" class="border border-gray-300 focus:outline-none p-1.5 rounded bg-white w-full text-xs font-semibold text-gray-800">
             <div id="lmInfo" class="mt-2 text-[11px] font-bold text-gray-700 bg-gray-50 border border-gray-200 rounded px-2 py-1 leading-snug"></div>
             <div class="flex justify-end gap-2 mt-3">
                 <button type="button" onclick="closeLotMoveModal()" class="bg-gray-500 hover:bg-gray-600 text-white font-bold px-3 py-1.5 rounded text-xs transition">Cancel</button>
@@ -1820,6 +1822,28 @@
             }
             return r3(avail);
         }
+        // One consistent, nicely formatted "Excess Warning" dialog for every excess confirmation in the app.
+        // extraLines: [{label, kg}] shown above the Balance line (e.g. "Total cutting recorded").
+        // opts.maxAllowed is passed in directly — the formula for it differs by action (see call sites).
+        function buildExcessWarning(opts) {
+            // When nothing has been cut yet (basisKg given and ~0), the 2%-tolerance numbers are meaningless
+            // (2% of 0 is 0) and just confusing — ask a plain confirmation instead.
+            if (opts.basisKg !== undefined && opts.basisKg <= 0.0005) {
+                let m = `⚠️ No Cutting Recorded Yet\n\nCutter: ${opts.cutter}\nLot: ${opts.lot}\n\n`;
+                m += `No cutting has been recorded for this cutter under this lot yet.\n`;
+                m += `Balance with cutter: ${fk(opts.avail)} kg\n`;
+                m += `${opts.entryLabel}: ${fk(opts.entryKg)} kg\n\n${opts.actionLabel} anyway?`;
+                return { msg: m, maxAllowed: opts.maxAllowed };
+            }
+            const over = r3(opts.entryKg - opts.maxAllowed);
+            let msg = `⚠️ Excess Warning\n\nCutter: ${opts.cutter}\nLot: ${opts.lot}\n\n`;
+            (opts.extraLines || []).forEach(l => { msg += `${l.label}: ${fk(l.kg)} kg\n`; });
+            if (opts.avail !== undefined) msg += `Balance with cutter: ${fk(opts.avail)} kg\n`;
+            msg += `Maximum allowed${opts.allowedNote || ` (incl. ${EXCESS_LIMIT_PCT}% tolerance)`}: ${fk(opts.maxAllowed)} kg\n`;
+            msg += `${opts.entryLabel}: ${fk(opts.entryKg)} kg\n`;
+            msg += `Exceeds the maximum by: ${fk(over)} kg\n\n${opts.actionLabel} anyway?`;
+            return { msg, maxAllowed: opts.maxAllowed };
+        }
         function confirmLotBalanceForSubmit(totalWeightText) {
             const lot = getLot();
             if (!lot) return true;
@@ -1834,12 +1858,12 @@
             const w = getCurrentLotAmt(totalWeightText);
             const avail = getSubmitAvail(lot, cut);
             if (w > avail + 0.0005) {
-                // Excess up to EXCESS_LIMIT_PCT % of THIS CUTTING WEIGHT is normal (no prompt) — the % is
-                // not taken against the issued weight. Above that: ask first.
-                const ex = r3(w - avail);
-                const lim = r3(w * EXCESS_LIMIT_PCT / 100);
-                if (ex <= lim + 0.0005) return true;
-                return confirm(`⚠️ Warning: Excess is above the ${EXCESS_LIMIT_PCT}% limit!\n\nCutter: ${cut}\nLot: ${lot}\nBalance with cutter: ${fk(avail)} kg\nThis challan weight: ${fk(w)} kg\nExcess: ${fk(ex)} kg (${(ex / w * 100).toFixed(2)}% of this challan weight)\nMaximum allowed (${EXCESS_LIMIT_PCT}% of ${fk(w)} kg): ${fk(lim)} kg\n\nSubmit anyway?`);
+                // Excess up to EXCESS_LIMIT_PCT % of the cutter's BALANCE is normal (no prompt) — this gives
+                // a fixed maximum-allowed ceiling, not one that shifts with how much is entered.
+                const lim = r3(avail * EXCESS_LIMIT_PCT / 100), maxAllowed = r3(avail + lim);
+                if (w <= maxAllowed + 0.0005) return true;
+                const { msg } = buildExcessWarning({ cutter: cut, lot, avail, maxAllowed, entryLabel: "This challan's weight", entryKg: w, actionLabel: 'Submit' });
+                return confirm(msg);
             }
             return true;
         }
@@ -2075,6 +2099,7 @@
             makeLotPicker(el); lpRefresh(el);
             fillLmCutters(el.value, String(cutter !== undefined && cutter !== null ? cutter : getCutter()).toUpperCase());
             document.getElementById('lmKg').value = '';
+            document.getElementById('lmRef').value = '';
             if (lotMoveMode === 'SHORT') lmAutoFillShort();
             updateLotMoveInfo();
             document.getElementById('lotMoveModal').classList.remove('hidden');
@@ -2119,8 +2144,11 @@
                     (cut && cb < -0.0005 ? `<br><span class="text-amber-600">Earlier excess of ${fk(-cb)} kg will be recorded separately — it will not be deducted from the new issue</span>` : '');
             } else if (lotMoveMode === 'SHORT') {
                 const sh = cut ? getCutterLotShort(lot, cut) : 0;
-                info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'}${cut && sh > 0 ? ` | Short so far: ${fk(sh)}` : ''}` +
-                    (kg > 0 && cut ? `<br><span class="${bad ? red : 'text-rose-700'}">Cutter after Short saved: ${fk(cb - kg)}${bad ? ' — exceeds cutter balance!' : ''}</span>` : '');
+                const cuttingSoFar = cut ? r3(getLotUsedByCutter(lot, cut) + getCutterLotManualCut(lot, cut)) : 0;
+                const shortLim = r3(cuttingSoFar * EXCESS_LIMIT_PCT / 100);
+                const badShort = cut && kg > shortLim + 0.0005;
+                info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'}${cut && sh > 0 ? ` | Short so far: ${fk(sh)}` : ''}${cut ? ` | Max Short without confirm: ${fk(shortLim)}` : ''}` +
+                    (kg > 0 && cut ? `<br><span class="${badShort ? 'text-amber-600' : 'text-rose-700'}">Cutter after Short saved: ${fk(cb - kg)}${badShort ? ' — above the normal Short tolerance; you can confirm and save' : ''}</span>` : '');
             } else if (lotMoveMode === 'CUT') {
                 info.innerHTML = `${cut ? `${escHtml(cut)} balance: ${fk(cb)}` : 'Select a cutter'}` +
                     (kg > 0 && cut ? `<br><span class="${bad ? 'text-amber-600' : 'text-indigo-700'}">Cutter after this cutting saved: ${fk(cb - kg)}${bad ? ' — Excess (more than the current balance; you can confirm and save)' : ''}</span>` : '') +
@@ -2138,33 +2166,46 @@
             const lot = document.getElementById('lmLot').value;
             const cut = String(document.getElementById('lmCutter').value || '').trim().toUpperCase();
             const kg = r3(document.getElementById('lmKg').value);
+            const ref = String(document.getElementById('lmRef').value || '').trim();
             if (!lot || !lotData[lot]) { alert('Please select a lot.'); return; }
             if (!cut) { alert('Please select a cutter.'); return; }
             if (!(kg > 0)) { alert('Enter the weight (KG) — it must be greater than 0.'); return; }
             const avail = lmAvail();
-            // Manual Cut and Return are both allowed to go over the cutter's current balance — that overage
-            // is Excess (same as a Challan entry that over-cuts), with a confirmation once it crosses the
-            // normal excess limit. Issue (limited by actual Godown stock) and Short stay hard-blocked.
-            const allowsExcess = lotMoveMode === 'CUT' || lotMoveMode === 'RETURN';
-            if (kg > avail + 0.0005) {
-                if (allowsExcess) {
-                    // Excess up to EXCESS_LIMIT_PCT % of THIS entry's own weight is normal (no prompt) —
-                    // the % is not taken against the total issued weight.
-                    const ex = r3(kg - avail), lim = r3(kg * EXCESS_LIMIT_PCT / 100);
-                    if (ex > lim + 0.0005) {
-                        const verb = lotMoveMode === 'CUT' ? 'cutting weight' : 'return weight';
-                        const ok = confirm(`⚠️ Warning: Excess is above the ${EXCESS_LIMIT_PCT}% limit!\n\nCutter: ${cut}\nLot: ${lot}\nBalance with cutter: ${fk(avail)} kg\nThis ${verb}: ${fk(kg)} kg\nExcess: ${fk(ex)} kg (${(ex / kg * 100).toFixed(2)}% of this ${verb})\nMaximum allowed (${EXCESS_LIMIT_PCT}% of ${fk(kg)} kg): ${fk(lim)} kg\n\nSave anyway?`);
-                        if (!ok) return;
+            // Manual Cut, Short and Return are all allowed to go over the cutter's current balance — that
+            // overage is Excess (same as a Challan entry that over-cuts), with the same fixed 2%-tolerance
+            // warning. Only Issue (limited by actual Godown stock) stays hard-blocked.
+            const allowsExcess = lotMoveMode === 'CUT' || lotMoveMode === 'RETURN' || lotMoveMode === 'SHORT';
+            // Short/Return's tolerance is against the cutter's already-recorded CUTTING total (challan-used
+            // + manual cuts) — they only make sense once cutting has actually happened under this issue.
+            // Manual Cut's tolerance is against the balance about to be cut (it IS the cutting itself).
+            const cuttingBasis = lotMoveMode === 'CUT' ? avail : r3(getLotUsedByCutter(lot, cut) + getCutterLotManualCut(lot, cut));
+            const lim = r3(cuttingBasis * EXCESS_LIMIT_PCT / 100);
+            if (lotMoveMode === 'SHORT') {
+                // Short's ceiling is the tolerance ITSELF (not balance + tolerance): Short should normally
+                // stay small relative to how much was actually cut, regardless of how much balance remains.
+                // Writing off a large Short — even one within the recorded balance — needs confirmation.
+                if (kg > lim + 0.0005) {
+                    const { msg } = buildExcessWarning({ cutter: cut, lot, avail, maxAllowed: lim, basisKg: cuttingBasis, allowedNote: ` Short (incl. ${EXCESS_LIMIT_PCT}% tolerance)`, extraLines: [{ label: 'Total cutting recorded', kg: cuttingBasis }], entryLabel: "You're marking as Short", entryKg: kg, actionLabel: 'Save' });
+                    if (!confirm(msg)) return;
+                }
+            } else if (kg > avail + 0.0005) {
+                if (lotMoveMode === 'CUT' || lotMoveMode === 'RETURN') {
+                    // Excess up to EXCESS_LIMIT_PCT % is normal (no prompt) — a fixed maximum-allowed ceiling
+                    // of balance + tolerance, never against the issued weight.
+                    const maxAllowed = r3(avail + lim);
+                    if (kg > maxAllowed + 0.0005) {
+                        const extraLines = lotMoveMode === 'CUT' ? [] : [{ label: 'Total cutting recorded', kg: cuttingBasis }];
+                        const entryLabel = lotMoveMode === 'CUT' ? "You're entering" : "You're returning";
+                        const { msg } = buildExcessWarning({ cutter: cut, lot, avail, maxAllowed, basisKg: lotMoveMode === 'RETURN' ? cuttingBasis : undefined, extraLines, entryLabel, entryKg: kg, actionLabel: 'Save' });
+                        if (!confirm(msg)) return;
                     }
                 } else {
-                    alert(lotMoveMode === 'ISSUE'
-                        ? `⚠️ Godown balance of lot ${lot} is only ${fk(avail)} kg — cannot issue ${fk(kg)} kg.`
-                        : `⚠️ ${cut} holds only ${fk(avail)} kg of lot ${lot} — cannot mark ${fk(kg)} kg as Short.`);
+                    alert(`⚠️ Godown balance of lot ${lot} is only ${fk(avail)} kg — cannot issue ${fk(kg)} kg.`);
                     return;
                 }
             }
             if (lotMoveMode === 'ISSUE') settleCutterExcess(lot, cut);
-            lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: lotMoveMode, lot, cutter: cut, kg, tid: '', ref: '', note: '' });
+            lotLedger.push({ id: lotUid(), ts: lotNowStr(), type: lotMoveMode, lot, cutter: cut, kg, tid: '', ref: '', note: ref ? `Challan/Ref: ${ref}` : '' });
             // A Manual Cut or Return that went over balance leaves it negative — settle that into a proper
             // EXCESS entry right away, so the Balance shows 0 immediately (Excess carries the extra, as
             // expected), instead of only settling at the next Issue.
@@ -2399,8 +2440,9 @@
                         const avail = getSubmitAvail(no, cut);
                         if (w > avail + 0.0005) {
                             const ex = r3(w - avail);
-                            const okEx = ex <= r3(w * EXCESS_LIMIT_PCT / 100) + 0.0005;
-                            l2 += ` | <span class="${okEx ? 'text-amber-600' : 'text-red-600'}">This challan ${fk(w)} → Excess +${fk(ex)} (${(ex / w * 100).toFixed(2)}%)${okEx ? '' : ' ⚠️'}</span>`;
+                            const maxAllowed = r3(avail + avail * EXCESS_LIMIT_PCT / 100);
+                            const okEx = w <= maxAllowed + 0.0005;
+                            l2 += ` | <span class="${okEx ? 'text-amber-600' : 'text-red-600'}">This challan ${fk(w)} → Excess +${fk(ex)} (max allowed ${fk(maxAllowed)})${okEx ? '' : ' ⚠️'}</span>`;
                         } else {
                             l2 += ` | <span class="text-green-700">This challan ${fk(w)} → ${fk(avail - w)}</span>`;
                         }
